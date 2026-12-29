@@ -72,6 +72,24 @@ test('lee sueño y recuperación; ignora vacíos y el pulso estimado', () => {
   assert.deepStrictEqual(s.map((f) => [f.dia, f.metrica, f.valor]), [['2026-12-01', 'pasos', 9000], ['2026-12-02', 'sueno_min', 450], ['2026-12-02', 'sueno_puntos', 82], ['2026-12-02', 'hrv_ms', 58.5], ['2026-12-02', 'fc_reposo', 48]]);
 });
 
+test('las métricas nuevas del reloj se guardan y el peso estimado se ignora', () => {
+  const s = plano(F.saludDeIntervals([{id: '2026-12-02', vo2max: 47, spO2: 96, weight: 74.5, bodyFat: 15}, {id: '2026-12-03', weight: 74.5, tempWeight: true}]));
+  assert.deepStrictEqual(s.map((f) => [f.metrica, f.valor]), [['vo2max', 47], ['spo2', 96], ['peso_kg', 74.5], ['grasa_pct', 15]]);
+});
+
+test('zonas de pulso, series de fuerza e identificador para pedir el detalle', () => {
+  const [a] = F.entrenosDeIntervals([{id: 'i7', start_date_local: '2026-12-01T08:00:00', type: 'WeightTraining', source: 'HEVY', moving_time: 3000, icu_hr_zones: [120, 140, 160], icu_hr_zone_times: [60, 600, 30],
+    strength: {exercises: [{name: 'Press de banca', sets: [{kg: 60, reps: 8}, {kg: 62.5, reps: 6}]}]}}]);
+  assert.deepStrictEqual([plano(a.zonas_ppm), plano(a.zonas_seg)], [[120, 140, 160], [60, 600, 30]]);
+  assert.deepStrictEqual(plano(AN.seriesHevy(a.descripcion)).map((s) => s.slice(1)), [[60, 8], [62.5, 6]]);
+  const [u] = F.unificar([act({tipo: 'WeightTraining', metros: 0, fecha: '2026-12-01T08:00:20'}), a]);
+  assert.deepStrictEqual([u.id, u.id_api, u.zonas_seg.length], ['s1', 'i7', 3]);
+});
+
+test('del detalle solo se guarda lo que trae dato', () => {
+  assert.deepStrictEqual(plano(F.extrasDeIntervals({average_temp: 0, max_speed: 5.1, gap: null, device_name: '', icu_hrr: {hrr: 32}, otro: 1})), {temp: 0, vel_max: 5.1, hrr: 32});
+});
+
 test('resume el recorrido conservando inicio y fin', () => {
   const r = F.resumirRuta([null, ...Array.from({length: 500}, (_, i) => [i, i])]);
   assert.strictEqual(r.length, 200);

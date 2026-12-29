@@ -23,7 +23,7 @@
 
   const PRIORIDAD = {strava: 0, suunto: 2, intervals: 2, archivo: 3, manual: 4};
   const prioridad = (a) => PRIORIDAD[a.origen] + (a.origen === 'strava' && !a.fc ? 1 : 0);
-  const RELLENO = ['fc', 'fc_max', 'esfuerzo', 'rpe', 'metros', 'desnivel', 'calorias', 'potencia', 'cadencia', 'ruta', 'competicion'];
+  const RELLENO = ['fc', 'fc_max', 'esfuerzo', 'rpe', 'metros', 'desnivel', 'calorias', 'potencia', 'cadencia', 'ruta', 'competicion', 'zonas_seg', 'zonas_ppm', 'id_api'];
   const unir = (base, otra) => ({...base,
     ...Object.fromEntries(RELLENO.filter((k) => !base[k] && otra[k]).map((k) => [k, otra[k]])),
     descripcion: [...new Set([base.descripcion, otra.descripcion])].filter(Boolean).join('\n\n') || null,
@@ -36,21 +36,26 @@
       const dia = a.fecha.slice(0, 10), lista = dias.get(dia) || [];
       // dos entrenos a mano nunca son el mismo
       const i = lista.findIndex((b) => esDuplicada(b, a) && !(a.origen === 'manual' && b.fuentes.includes('manual')));
-      dias.set(dia, i < 0 ? [...lista, {...a, fuentes: [a.origen]}] : lista.map((b, k) => (k === i ? unir(b, a) : b)));
+      dias.set(dia, i < 0 ? [...lista, {...a, ...(a.api && {id_api: a.id}), fuentes: [a.origen]}] : lista.map((b, k) => (k === i ? unir(b, a.api ? {...a, id_api: a.id} : a) : b)));
     });
     return [...dias.values()].flat();
   }
 
   // ------------------------------------------------------------ intervals.icu
   const CAMPOS_ENTRENO = ['id', 'start_date_local', 'type', 'name', 'description', 'source', 'moving_time', 'elapsed_time', 'distance', 'average_heartrate', 'max_heartrate',
-    'total_elevation_gain', 'icu_average_watts', 'average_cadence', 'calories', 'race', 'icu_rpe'].join();
+    'total_elevation_gain', 'icu_average_watts', 'average_cadence', 'calories', 'race', 'icu_rpe',
+    'icu_hr_zones', 'icu_hr_zone_times', 'strength'].join();
   // De los entrenos que vienen de Strava, intervals.icu solo devuelve un hueco sin datos: se descartan.
+  // series de fuerza (Hevy conectado a intervals.icu) como el texto que ya entiende AN.seriesHevy
+  const textoSeries = (f) => ((f && f.exercises) || []).filter((e) => (e.sets || []).length)
+    .map((e) => [e.name || 'Ejercicio', ...e.sets.map((s, i) => `Serie ${i + 1}: ${s.kg || 0} kg x ${s.reps || 1}`)].join('\n')).join('\n\n');
   function entrenosDeIntervals(lista) {
     return lista.filter((a) => a.source !== 'STRAVA' && a.type && a.start_date_local && (a.moving_time || a.elapsed_time)).map((a) => ({
       id: String(a.id), api: true, origen: a.source === 'SUUNTO' ? 'suunto' : 'intervals', fecha: a.start_date_local.slice(0, 19), nombre: a.name || '', tipo: a.type,
-      descripcion: a.description || null, seg_total: a.elapsed_time || a.moving_time, seg_mov: a.moving_time || a.elapsed_time, metros: a.distance || 0,
+      descripcion: [a.description, !window.AN.seriesHevy(a.description).length && textoSeries(a.strength)].filter(Boolean).join('\n\n') || null, seg_total: a.elapsed_time || a.moving_time, seg_mov: a.moving_time || a.elapsed_time, metros: a.distance || 0,
       fc: a.average_heartrate || null, fc_max: a.max_heartrate || null, esfuerzo: null, rpe: a.icu_rpe || null, desnivel: a.total_elevation_gain || 0,
-      potencia: a.icu_average_watts || null, cadencia: a.average_cadence || null, calorias: a.calories || null, competicion: !!a.race}));
+      potencia: a.icu_average_watts || null, cadencia: a.average_cadence || null, calorias: a.calories || null, competicion: !!a.race,
+      zonas_ppm: a.icu_hr_zones || null, zonas_seg: a.icu_hr_zone_times || null}));
   }
   // La lista completa es la verdad: lo que llegó por aquí y ya no está, se borró allí. El export y lo añadido a mano se conserva.
   function aplicarApi(actuales, lista) {
@@ -58,16 +63,17 @@
     return lista.map((a) => (rutas.has(a.id) ? {...a, ruta: rutas.get(a.id)} : a)).concat(actuales.filter((a) => !a.api));
   }
   function saludDeIntervals(dias) {
-    return dias.flatMap((d) => [['sueno_min', d.sleepSecs / 60], ['sueno_puntos', d.sleepScore], ['hrv_ms', d.hrv], ['fc_reposo', d.tempRestingHR ? null : d.restingHR], ['pasos', d.steps]]
+    return dias.flatMap((d) => [['sueno_min', d.sleepSecs / 60], ['sueno_puntos', d.sleepScore], ['hrv_ms', d.hrv], ['fc_reposo', d.tempRestingHR ? null : d.restingHR], ['pasos', d.steps],
+      ['vo2max', d.vo2max], ['spo2', d.spO2], ['respiracion', d.respiration], ['fc_dormido', d.avgSleepingHR], ['peso_kg', d.tempWeight ? null : d.weight], ['grasa_pct', d.bodyFat]]
       .filter(([, v]) => v > 0).map(([metrica, valor]) => ({dia: d.id, metrica, valor, fuente: 'intervals.icu'}))).sort((a, b) => (a.dia < b.dia ? -1 : 1));
   }
   // recorrido [lat, lon] reducido a lo que se aprecia en pantalla; null = sin recorrido
   const PUNTOS_RUTA = 200;
-  function resumirRuta(latlngs) {
+  function resumirRuta(latlngs, max = PUNTOS_RUTA) {
     const p = (latlngs || []).filter((q) => q && q[0] != null && q[1] != null);
     if (p.length < 2) return null;
-    const paso = Math.max(1, (p.length - 1) / (PUNTOS_RUTA - 1));
-    return Array.from({length: Math.min(p.length, PUNTOS_RUTA)}, (_, i) => p[Math.round(i * paso)]);
+    const paso = Math.max(1, (p.length - 1) / (max - 1));
+    return Array.from({length: Math.min(p.length, max)}, (_, i) => p[Math.round(i * paso)]);
   }
 
   // ------------------------------------------------------------ fisiología: filas {dia, metrica, valor, fuente}
@@ -108,5 +114,10 @@
     return {m, avisos, texto, nivel, puntos};
   }
 
-  window.FUENTES = {CAMPOS_ENTRENO, esDuplicada, unificar, entrenosDeIntervals, aplicarApi, saludDeIntervals, resumirRuta, metrica, fcReposo, lectura};
+  // del detalle de un entreno, solo lo que se enseña; lo que no venga queda fuera
+  const EXTRA = {temp: 'average_temp', temp_aire: 'average_weather_temp', sensacion: 'average_feels_like', lluvia: 'max_rain', alt_min: 'min_altitude', alt_max: 'max_altitude', baja: 'total_elevation_loss', gap: 'gap',
+    vel_max: 'max_speed', zancada: 'average_stride', contacto: 'average_stance_time', oscilacion: 'average_vertical_oscillation', hidratos: 'carbs_used', reloj: 'device_name'};
+  const extrasDeIntervals = (a) => Object.fromEntries([...Object.entries(EXTRA).map(([k, campo]) => [k, a[campo]]), ['hrr', a.icu_hrr && a.icu_hrr.hrr]].filter(([, v]) => v != null && v !== ''));
+
+  window.FUENTES = {extrasDeIntervals, CAMPOS_ENTRENO, esDuplicada, unificar, entrenosDeIntervals, aplicarApi, saludDeIntervals, resumirRuta, metrica, fcReposo, lectura};
 })();

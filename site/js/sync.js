@@ -50,6 +50,23 @@
     } finally { await APP.guardar('acts'); APP.recalcular(); }
   }
 
+  // ------------------------------------------------------------ detalle de un entreno: se pide al abrirlo y se guarda
+  const VERSION_DETALLE = 1;
+  /** {serie, extra, ruta} o null si no está en intervals.icu. Lanza ErrorSync si no se puede descargar. */
+  async function detalle(a) {
+    if (!a.id_api) return null;
+    const k = `detalle:${a.id_api}`, guardado = await APP.DB.get(k);
+    if (guardado && guardado.version === VERSION_DETALLE) return guardado;
+    if (!clave) return null;
+    const F = window.FUENTES;
+    const [datos, series, mapa] = await Promise.all([pedir(`/activity/${a.id_api}`),
+      pedir(`/activity/${a.id_api}/streams.json?types=time,heartrate,distance,altitude,velocity_smooth,cadence,latlng`),
+      a.km ? pedir(`/activity/${a.id_api}/map`).catch((e) => { if (e.status !== 404) throw e; return null; }) : null]);  // 404: sin recorrido
+    const d = {version: VERSION_DETALLE, extra: F.extrasDeIntervals(datos), serie: window.KPI.leerSerie(series), ruta: F.resumirRuta(mapa && mapa.latlngs, 1500)};
+    await APP.DB.set(k, d);
+    return d;
+  }
+
   // ------------------------------------------------------------ sueño y recuperación
   async function traerSalud(via) {
     const desde = window.AN.iso(window.AN.addDays(window.AN.hoyUTC(), -DIAS_SALUD));
@@ -112,7 +129,7 @@
     await desconectar(); APP.pintar(); APP.toast('Desconectado');
   });
 
-  window.SYNC = {conectado: () => !!clave, desconectar};
+  window.SYNC = {conectado: () => !!clave, desconectar, detalle};
   (async () => {
     await APP.listo;
     clave = (await APP.DB.get('clave_intervals')) || null;

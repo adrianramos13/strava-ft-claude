@@ -59,47 +59,6 @@
     d3.select(s.node().parentNode).on('pointerdown.barrido', (ev) => { if (ev.target.getAttribute('class') !== 'hit') salir(); });
   }
 
-  function plan(box, R) {
-    const c = S();
-    const rows = R.kmSemana.map((r) => ({...r, d: day(r.semana)}));
-    if (!rows.length) return vacio(box, 'Sin datos.');
-    const W = Math.max(280, box.clientWidth), H = 230, mb = 26, mt = 22;
-    const s = svgIn(box, W, H);
-    const y = d3.scaleLinear([0, d3.max(rows, (r) => Math.max(r.km_real || 0, r.km_plan || 0)) || 1], [H - mb, mt]).nice();
-    const fmt = (v) => `${nf(v)} km`;
-    const ml = tickW(s, y.ticks(4).map(fmt)) + 10;
-    const x = d3.scaleBand(rows.map((r) => r.semana), [ml, W - 4]).padding(0.2);
-    ejeY(s, y, ml, W - 4, 4, fmt);
-    s.append('g').selectAll('rect').data(rows.filter((r) => r.km_plan != null)).join('rect')
-      .attr('x', (r) => x(r.semana) + 0.75).attr('width', Math.max(1, x.bandwidth() - 1.5)).attr('y', (r) => y(r.km_plan)).attr('height', (r) => Math.max(0, y(0) - y(r.km_plan)))
-      .attr('fill', 'none').attr('stroke', c[1]).attr('stroke-width', 1.5).attr('rx', 2);
-    s.append('g').selectAll('rect').data(rows.filter((r) => r.km_real > 0)).join('rect')
-      .attr('x', (r) => x(r.semana)).attr('width', x.bandwidth()).attr('y', (r) => y(r.km_real)).attr('height', (r) => Math.max(0, y(0) - y(r.km_real))).attr('fill', c[0]).attr('rx', 2);
-    let ultimo = -Infinity;
-    R.objetivos.forEach((g) => {
-      const gd = day(g.dia); const wk = rows.find((r) => gd >= r.d && gd - r.d < 7 * 864e5);
-      if (!wk) return;
-      const gx = x(wk.semana) + x.bandwidth() / 2;
-      s.append('line').attr('x1', gx).attr('x2', gx).attr('y1', mt - 4).attr('y2', H - mb).attr('stroke', css('--ref')).attr('stroke-dasharray', '4 3');
-      const t = s.append('text').attr('class', 'lab').attr('x', gx).attr('y', mt - 8).attr('text-anchor', 'middle').text(g.objetivo.split(' ')[0]);
-      const tw = t.node().getComputedTextLength();
-      if (gx + tw / 2 > W) t.attr('text-anchor', 'end').attr('x', W - 2);
-      if (gx - tw / 2 < ultimo + 4) t.attr('y', mt + 6);
-      ultimo = gx + tw / 2;
-    });
-    const every = W < 520 ? 8 : 4;
-    s.append('line').attr('x1', ml).attr('x2', W - 4).attr('y1', H - mb).attr('y2', H - mb).attr('stroke', css('--axis'));
-    s.append('g').selectAll('text').data(rows.filter((_, i) => i % every === 0)).join('text').attr('class', 'tick').attr('x', (r) => x(r.semana) + x.bandwidth() / 2).attr('y', H - mb + 16).attr('text-anchor', 'middle').text((r) => corto(r.d));
-    const tt = tip(box);
-    barrido(s, x, rows, 'semana', mt, H - mb, (r) => {
-      const lines = [];
-      if (r.km_real != null) lines.push({c: c[0], n: 'Real', v: `${nf(r.km_real, 1)} km`});
-      if (r.km_plan != null) lines.push({c: c[1], n: 'Plan', v: `${nf(r.km_plan)} km`});
-      if (!lines.length) lines.push({n: 'Sin datos', v: ''});
-      tt.show(x(r.semana) + x.bandwidth() / 2, y(Math.max(r.km_real || 0, r.km_plan || 0)) + 20, `Semana del ${fecha(r.d)}`, lines);
-    }, () => tt.hide());
-  }
-
   function pmc(box, R) {
     const c = S();
     const rows = R.pmc.map((r) => ({...r, d: day(r.dia)}));
@@ -223,5 +182,45 @@
     return true;
   }
 
-  window.CH = {plan, pmc, semanas, scatter, fuerza, nf, ritmo};
+  /** Evolución de un entreno: un panel por dato, con el mismo eje de tiempo y un cursor común.
+      paneles: [{nombre, v:[], color, fmt, invertido, bandas:[límites]}]; alMover(i|null) avisa de la muestra señalada. */
+  function serie(box, t, paneles, alMover = () => {}) {
+    const W = Math.max(280, box.clientWidth), mt = 20, gap = 34, altos = paneles.map((_, i) => (i ? 80 : 170));
+    const tops = altos.map((_, i) => mt + altos.slice(0, i).reduce((s, h) => s + h + gap, 0)), fin = tops[tops.length - 1] + altos[altos.length - 1];
+    const s = svgIn(box, W, fin + 24);
+    const min = t.map((x) => (x - t[0]) / 60), ys = paneles.map((p, k) => {
+      const v = p.v.filter((x) => x != null), lo = d3.quantile(v.slice().sort(d3.ascending), 0.01), hi = d3.quantile(v.slice().sort(d3.ascending), 0.99), pad = (hi - lo) * 0.12 || 1;
+      return d3.scaleLinear(p.invertido ? [hi + pad, lo - pad] : [lo - pad, hi + pad], [tops[k] + altos[k], tops[k]]).clamp(true);
+    });
+    const ml = Math.max(...paneles.map((p, k) => tickW(s, ys[k].ticks(k ? 2 : 4).map(p.fmt)))) + 10, x = d3.scaleLinear([0, min[min.length - 1]], [ml, W - 4]);
+    paneles.forEach((p, k) => {
+      const y = ys[k], [y0, y1] = [tops[k] + altos[k], tops[k]];
+      (p.bandas || []).forEach((lim, i) => {
+        const a = y(i ? p.bandas[i - 1] : -1e6), b = y(i === p.bandas.length - 1 ? 1e6 : lim);
+        if (a - b < 1) return;
+        s.append('rect').attr('x', ml).attr('width', W - 4 - ml).attr('y', b).attr('height', a - b).attr('fill', css('--musculo')).attr('fill-opacity', 0.05 + 0.25 * i / p.bandas.length);
+        if (a - b > 14) s.append('text').attr('class', 'tick').attr('x', W - 8).attr('y', b + 11).attr('text-anchor', 'end').text(`Z${i + 1}`);
+      });
+      ejeY(s, y, ml, W - 4, k ? 2 : 4, p.fmt);
+      s.append('text').attr('class', 'lab').attr('x', ml).attr('y', y1 - 7).text(p.nombre);
+      const linea = d3.line().defined((d) => d != null).x((_, i) => x(min[i])).y((d) => y(d));
+      if (p.relleno) s.append('path').datum(p.v).attr('fill', p.color).attr('fill-opacity', 0.2).attr('d', d3.area().defined((d) => d != null).x((_, i) => x(min[i])).y0(y0).y1((d) => y(d)));
+      s.append('path').datum(p.v).attr('fill', 'none').attr('stroke', p.color).attr('stroke-width', k ? 1.5 : 2).attr('stroke-linejoin', 'round').attr('d', linea);
+    });
+    const hh = (m) => (min[min.length - 1] >= 90 ? `${Math.floor(m / 60)}:${String(Math.round(m % 60)).padStart(2, '0')} h` : `${nf(m)} min`);
+    ejeX(s, x, fin, x.ticks(W < 520 ? 4 : 8).slice(1), hh);
+    const tt = tip(box), regla = s.append('line').attr('y1', mt).attr('y2', fin).attr('stroke', css('--fg')).attr('stroke-opacity', 0.5).attr('opacity', 0);
+    const puntos = paneles.map((p) => s.append('circle').attr('r', 4).attr('fill', p.color).attr('stroke', css('--solid')).attr('stroke-width', 2).attr('opacity', 0));
+    s.append('rect').attr('x', ml).attr('y', mt).attr('width', W - 4 - ml).attr('height', fin - mt).attr('fill', 'transparent')
+      .on('pointerdown pointermove', (ev) => {
+        const i = Math.min(min.length - 1, d3.bisectCenter(min, x.invert(d3.pointer(ev)[0]))), px = x(min[i]);
+        regla.attr('x1', px).attr('x2', px).attr('opacity', 1);
+        paneles.forEach((p, k) => puntos[k].attr('cx', px).attr('cy', p.v[i] == null ? 0 : ys[k](p.v[i])).attr('opacity', p.v[i] == null ? 0 : 1));
+        tt.show(px, tops[0] + 40, hh(min[i]), paneles.map((p) => ({c: p.color, n: p.nombre, v: p.v[i] == null ? '—' : p.fmt(p.v[i])})));
+        alMover(i);
+      })
+      .on('pointerleave', () => { tt.hide(); regla.attr('opacity', 0); puntos.forEach((c) => c.attr('opacity', 0)); alMover(null); });
+  }
+
+  window.CH = {serie, pmc, semanas, scatter, fuerza, nf, ritmo};
 })();

@@ -45,8 +45,7 @@
 
   const NS = 'http://www.w3.org/2000/svg';
   const nodo = (t, at) => { const n = document.createElementNS(NS, t); Object.entries(at).forEach(([k, v]) => n.setAttribute(k, v)); return n; };
-  function cuerpo(piezas, porGrupo, nombre) {
-    const max = Math.max(1, ...Object.values(porGrupo));
+  function cuerpo(piezas, porGrupo, max, nombre) {
     const s = nodo('svg', {viewBox: '0 0 100 216', class: 'cuerpo', role: 'img', 'aria-label': nombre});
     s.append(nodo('ellipse', {cx: 50, cy: 15, rx: 8.5, ry: 11, class: 'silueta'}));
     ['', 'translate(100 0) scale(-1 1)'].forEach((transform) => {
@@ -57,7 +56,7 @@
     });
     return s;
   }
-  const dibujar = (porGrupo) => [cuerpo(DELANTE, porGrupo, 'Cuerpo de frente'), cuerpo(DETRAS, porGrupo, 'Cuerpo de espaldas')];
+  const dibujar = (porGrupo, max = Math.max(1, ...Object.values(porGrupo))) => [cuerpo(DELANTE, porGrupo, max, 'Cuerpo de frente'), cuerpo(DETRAS, porGrupo, max, 'Cuerpo de espaldas')];
 
   window.MUSCULOS = {NOMBRE, gruposDe, repartir, dibujar};
 })();

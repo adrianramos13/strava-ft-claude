@@ -2,7 +2,7 @@
 
 ```
 Reloj Suunto → app de Suunto → intervals.icu → Entreno
-Export de Strava (zip) ───────────────────────→ Entreno
+Export de Strava (zip) ───────────────────────→ Entreno → mapas y municipio: OpenStreetMap
 ```
 
 ## Conectar el reloj
@@ -15,8 +15,8 @@ La clave se guarda solo en el navegador de ese dispositivo y no va en la copia d
 ## Quién manda en cada dato
 | Dato | Fuente |
 |---|---|
-| Entrenos presentes en varias fuentes | 1.º export de Strava, 2.º Suunto (intervals.icu), 3.º archivo, 4.º a mano. Las demás solo rellenan huecos |
-| Sueño, calidad del sueño, HRV, pulso en reposo, pasos | Lo que reciba intervals.icu (Suunto) |
+| Entrenos presentes en varias fuentes | 1.º export de Strava, 2.º Suunto (intervals.icu), 3.º los que añadiste a mano o por archivo en versiones anteriores. Las demás solo rellenan huecos |
+| Sueño, HRV, pulso en reposo y dormido, pasos, VO₂ máx., respiración, oxígeno, peso | Lo que reciba intervals.icu (Suunto) |
 
 **Duplicados** ([`site/js/fuentes.js`](../site/js/fuentes.js)): dos registros son el mismo entreno si empiezan casi a la vez (menos de 10 min y de
 media sesión) con duración (±35 %) y distancia (±15 %) parecidas. Los registros a mano se comparan por día y deporte. Se guardan todas las
@@ -26,9 +26,15 @@ versiones y se unifican al calcular: nada se suma dos veces ni se pierde.
 Al abrir la app, al volver a ella y cada 15 minutos mientras está abierta. No hay webhooks ni datos en directo, y con la app cerrada no se descarga nada.
 Antes, el reloj tiene que sincronizar con la app de Suunto. Los recorridos GPS llegan de 20 en 20.
 
+Las pulsaciones, el ritmo segundo a segundo y el mapa completo se descargan la primera vez que abres una actividad y quedan guardados en el dispositivo.
+
+## Mapas
+Las calles son de [OpenStreetMap](https://www.openstreetmap.org/copyright), que recibe la zona que ves en pantalla (no el recorrido).
+Para el municipio se le envía el punto de salida redondeado a 1 km, una vez por zona. Sin conexión se ve solo la forma del recorrido.
+
 ## Límites
 - **Entrenos que solo están en Strava:** intervals.icu no los entrega por su API. Hay que subir el export.
-- **Recuperación y estrés de Suunto:** no los he encontrado entre los datos que intervals.icu importa. «Body Battery» es de Garmin.
+- **Recuperación y estrés de Suunto:** intervals.icu no los entrega. Los que ves en *Cuerpo* los calcula la app ([`site/js/kpi.js`](../site/js/kpi.js)) y no coincidirán con los del reloj.
 - **Récords personales:** la app calcula tus mejores ritmos con el entreno completo, no con tramos.
 - Si el sueño deja de llegar, prueba *Download Old Data* en intervals.icu o reconecta Suunto: ha habido
   [incidencias](https://forum.intervals.icu/t/suunto-wellness-no-longer-syncs-automatically-manual-download-old-data-works/130829).
