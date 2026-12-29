@@ -36,9 +36,9 @@
     await anotar('entrenos', {ultima: Date.now(), via, error: null, ocultos: lista.filter((a) => a.source === 'STRAVA' || !a.type).length});
     APP.recalcular();
   }
-  // El recorrido se pide aparte, uno por entreno: por lotes y primero los nuevos.
+  // El recorrido se pide aparte, uno por entreno: por lotes y primero los nuevos. Los de 60 puntos son de la primera versión: se renuevan.
   async function traerRutas() {
-    const lote = APP.ST.acts.filter((a) => a.api && a.metros > 0 && a.ruta === undefined).sort((a, b) => (a.fecha < b.fecha ? 1 : -1)).slice(0, LOTE_RUTAS);
+    const lote = APP.ST.acts.filter((a) => a.api && a.metros > 0 && (a.ruta === undefined || (a.ruta && a.ruta.length === 60))).sort((a, b) => (a.fecha < b.fecha ? 1 : -1)).slice(0, LOTE_RUTAS);
     if (!lote.length) return;
     try {
       for (const a of lote) {

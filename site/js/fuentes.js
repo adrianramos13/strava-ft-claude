@@ -5,6 +5,7 @@
   const MAX_DESFASE_S = 600;
   const DIAS_BASE = 28, MIN_BASE = 7;
   const SUENO_MIN = 420;  // 7 h, el mínimo recomendado en adultos
+  const SUENO_IDEAL = 480;
 
   // ------------------------------------------------------------ duplicados
   const parecido = (x, y, tol) => Math.abs(x - y) <= tol * Math.max(x, y);
@@ -60,8 +61,8 @@
     return dias.flatMap((d) => [['sueno_min', d.sleepSecs / 60], ['sueno_puntos', d.sleepScore], ['hrv_ms', d.hrv], ['fc_reposo', d.tempRestingHR ? null : d.restingHR], ['pasos', d.steps]]
       .filter(([, v]) => v > 0).map(([metrica, valor]) => ({dia: d.id, metrica, valor, fuente: 'intervals.icu'}))).sort((a, b) => (a.dia < b.dia ? -1 : 1));
   }
-  // recorrido [lat, lon] reducido a lo que cabe en la miniatura; null = sin recorrido
-  const PUNTOS_RUTA = 60;
+  // recorrido [lat, lon] reducido a lo que se aprecia en pantalla; null = sin recorrido
+  const PUNTOS_RUTA = 200;
   function resumirRuta(latlngs) {
     const p = (latlngs || []).filter((q) => q && q[0] != null && q[1] != null);
     if (p.length < 2) return null;
@@ -86,7 +87,7 @@
   // Lectura conjunta: cuenta señales de alerta comparando con tu propia media. Orientativa, no es un dato médico.
   function lectura(estado, salud, hoy) {
     const m = Object.fromEntries(['sueno_min', 'sueno_puntos', 'hrv_ms', 'fc_reposo', 'pasos'].map((k) => [k, metrica(salud, k, hoy)]));
-    if (!m.sueno_min && !m.hrv_ms && !m.fc_reposo) return {m, avisos: [], texto: null, nivel: 'muted'};
+    if (!m.sueno_min && !m.hrv_ms && !m.fc_reposo) return {m, avisos: [], texto: null, nivel: 'muted', puntos: null};
     const avisos = [
       m.sueno_min && m.sueno_min.valor < SUENO_MIN && 'has dormido menos de 7 h',
       m.hrv_ms && m.hrv_ms.base && m.hrv_ms.valor < m.hrv_ms.base * 0.85 && 'tu HRV está por debajo de tu media',
@@ -94,7 +95,17 @@
       estado && estado.frescura < -30 && 'llevas mucha carga acumulada',
     ].filter(Boolean);
     const [texto, nivel] = !avisos.length ? ['Listo para entrenar', 'ok'] : avisos.length === 1 ? ['Entrena con cabeza', 'warn'] : ['Prioriza recuperar', 'bad'];
-    return {m, avisos, texto, nivel};
+    // Preparación 0–100: 75 es tu día normal. Media ponderada de lo que haya; los avisos ponen techo para que número y texto no se contradigan.
+    const tope = (v) => Math.max(0, Math.min(100, v));
+    const partes = [
+      m.sueno_min && [tope(m.sueno_min.valor / SUENO_IDEAL * 100), 0.3],
+      m.hrv_ms && m.hrv_ms.base && [tope(75 + (m.hrv_ms.valor / m.hrv_ms.base - 1) * 120), 0.3],
+      m.fc_reposo && m.fc_reposo.base && [tope(75 - (m.fc_reposo.valor - m.fc_reposo.base) * 5), 0.2],
+      estado && [tope(75 + estado.frescura * 1.5), 0.2],
+    ].filter(Boolean);
+    const peso = partes.reduce((s, [, p]) => s + p, 0);
+    const puntos = peso ? Math.round(Math.min([100, 79, 59][Math.min(2, avisos.length)], partes.reduce((s, [v, p]) => s + v * p, 0) / peso)) : null;
+    return {m, avisos, texto, nivel, puntos};
   }
 
   window.FUENTES = {CAMPOS_ENTRENO, esDuplicada, unificar, entrenosDeIntervals, aplicarApi, saludDeIntervals, resumirRuta, metrica, fcReposo, lectura};

@@ -66,7 +66,6 @@
     tab = t;
     TABS.forEach((x) => { $(`#v-${x}`).hidden = x !== t; });
     $$('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === t));
-    $('#bar-title').textContent = $(`#v-${t}`).dataset.title;
     if (anchor && t === 'progreso') seg = anchor;
     if (location.hash.slice(1) !== t) history.replaceState(null, '', '#' + t);
     window.scrollTo(0, 0);
@@ -77,16 +76,15 @@
   window.addEventListener('hashchange', () => {
     if (location.hash === '#compartido') { ir('inicio'); recogerCompartidos(); } else ir(location.hash.slice(1));
   });
-  $$('#v-progreso .seg button').forEach((b) => b.addEventListener('click', () => { seg = b.dataset.seg; pintarProgreso(); }));
+  $$('#v-progreso .seg button').forEach((b) => b.addEventListener('click', () => { seg = b.dataset.seg; pintarVista(); }));
   let segSem = 'semana';
   $$('#sem-seg button').forEach((b) => b.addEventListener('click', () => { segSem = b.dataset.sseg; pintarSemana(); }));
 
   function pintar() {
-    const n = ST.perfil.nombre;
-    $('#bar-sub').textContent = n ? `Hola, ${n}` : '';
     pintarVista();
   }
   function pintarVista() {
+    pintarTitular();
     if (tab === 'inicio') pintarInicio();
     else if (tab === 'semana') pintarSemana();
     else if (tab === 'progreso') pintarProgreso();
@@ -95,6 +93,12 @@
   }
   let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (tab === 'progreso') pintarProgreso(); }, 200); });
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (tab === 'progreso') pintarProgreso(); });
+  const pintarTema = () => $$('#tema button').forEach((b) => { const on = b.dataset.tema === (document.documentElement.dataset.theme || ''); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+  $$('#tema button').forEach((b) => b.addEventListener('click', () => {
+    if (b.dataset.tema) { document.documentElement.dataset.theme = b.dataset.tema; localStorage.setItem('tema', b.dataset.tema); } else { delete document.documentElement.dataset.theme; localStorage.removeItem('tema'); }
+    pintarTema();
+  }));
+  pintarTema();
 
   // ------------------------------------------------------------ inicio
   function escala(box, v) {
@@ -149,20 +153,17 @@
     $('#banner-import').hidden = !!(window.SYNC && window.SYNC.conectado()) || !(ST.acts.length && (dias == null || dias >= 7));
     $('#banner-import-txt').textContent = dias == null ? 'Importa tu export de Strava para que las métricas sean precisas.' : `Tu última importación fue hace ${dias} días.`;
     if (!R) return;
-    pintarEstadoHoy();
+    pintarPreparacion(); pintarUltimo(); pintarCarrera(); pintarVolumen();
 
     if (hayDatos) {
       const e = R.estado;
-      $('#i-estado').textContent = e.estado;
-      $('#i-fres').textContent = signo(e.frescura);
-      $('#i-cambio').textContent = e.cambio_pct == null ? '—' : `${signo(e.cambio_pct)} %`;
       $('#i-forma').textContent = nf(e.forma); $('#i-fatiga').textContent = nf(e.fatiga);
       $('#i-fres2').textContent = signo(e.frescura);
       const chip = $('#i-chip'); chip.textContent = e.estado; chip.className = `chip is-${e.nivel}`;
       $('#i-carga').textContent = nf(e.carga4); $('#i-carga-p').textContent = nf(e.carga4_prev);
       $$('[data-escala]').forEach((b) => escala(b, e[b.dataset.escala]));
     }
-    $('.lead').hidden = !hayDatos; $('.tiles').hidden = !hayDatos;
+    $('.tiles').hidden = !hayDatos;
 
     // semana
     const box = $('#i-semana');
@@ -196,30 +197,108 @@
       o.cadencia ? (o.sport === 'run' ? `${nf(o.cadencia < 120 ? o.cadencia * 2 : o.cadencia)} pasos/min` : `${nf(o.cadencia)} rpm`) : null,  // al correr, algunas fuentes cuentan una sola pierna
       o.desnivel ? `+${nf(o.desnivel)} m` : null, o.calorias ? `${nf(o.calorias)} kcal` : null].filter(Boolean).join(' · ');
   }
-  function mapaRuta(p) {
-    const k = Math.cos(p[0][0] * Math.PI / 180), xs = p.map((q) => q[1] * k), ys = p.map((q) => -q[0]);
-    const x0 = Math.min(...xs), y0 = Math.min(...ys), esc = 44 / (Math.max(Math.max(...xs) - x0, Math.max(...ys) - y0) || 1);
-    const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), l = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
-    s.setAttribute('viewBox', '0 0 48 48'); s.setAttribute('class', 'ruta'); s.setAttribute('role', 'img'); s.setAttribute('aria-label', 'Recorrido GPS');
-    l.setAttribute('points', xs.map((x, i) => `${(2 + (x - x0) * esc).toFixed(1)},${(2 + (ys[i] - y0) * esc).toFixed(1)}`).join(' '));
-    s.append(l); return s;
-  }
   const FUENTE = {strava: 'Strava', suunto: 'Suunto', intervals: 'intervals.icu', archivo: 'archivo', manual: 'manual'};
 
-  // carga de entreno + sueño y recuperación
-  function pintarEstadoHoy() {
-    const l = window.FUENTES.lectura(R.vacio ? null : R.estado, ST.salud, hoy());
-    $('#i-hoy').hidden = !l.texto;
-    if (!l.texto) return;
+  // ------------------------------------------------------------ titular de cada pantalla: [lo principal, lo destacado, detalle]
+  const P = window.PANEL;
+  const lecturaHoy = () => window.FUENTES.lectura(R && !R.vacio ? R.estado : null, ST.salud, hoy());
+  const proximaCarrera = () => objetivosOrdenados().find((o) => o.dia && o.dia >= iso(hoy()) && COMP.includes(o.tipo));
+  const faltan = (o) => Math.round((parse(o.dia) - hoy()) / 864e5);
+  const seriesRecientes = () => (R && !R.vacio ? R.acts : []).filter((a) => a.sport === 'strength' && a.d > addDays(hoy(), -28)).flatMap((a) => window.AN.seriesHevy(a.descripcion));
+  function titular() {
+    const hay = R && !R.vacio, e = hay && R.estado, n = ST.perfil.nombre;
+    if (tab === 'inicio') {
+      const l = lecturaHoy(), {sueno_min: s, hrv_ms: v} = l.m;
+      if (l.puntos != null) return [`${l.texto}.`, `Preparación: ${l.puntos}.`, [v && `HRV ${nf(v.valor)} ms${v.base ? `, media ${nf(v.base)}` : ''}`, s && `Sueño ${P.horas(s.valor)}`, e && `Frescura ${signo(e.frescura)}`]];
+      if (hay) return [`Estás ${e.estado}.`, `Frescura ${signo(e.frescura)}.`, [e.cambio_pct != null && `Tu carga de 28 días cambió ${signo(e.cambio_pct)} %`]];
+      return [n ? `Hola, ${n}.` : 'Hola.', 'Vamos a empezar.', []];
+    }
+    if (tab === 'semana') {
+      const plan = ST.planes[iso(lunes(hoy()))] || ST.planes[iso(semanaObjetivo())];
+      if (!plan) return ['Tu semana.', 'Aún sin planificar.', []];
+      const sig = plan.sesiones.find((s) => s.dia >= iso(hoy()) && !hechoDe(s));
+      return [`${plan.sesiones.filter(hechoDe).length} de ${plan.sesiones.length} sesiones hechas.`, sig ? `${sig.dia === iso(hoy()) ? 'Hoy toca' : `Siguiente, ${sig.nombreDia.toLowerCase()},`} ${sig.titulo[0].toLowerCase()}${sig.titulo.slice(1)}.` : 'Semana completa.', [plan.fase, `${nf(plan.horas, 1)} h previstas`]];
+    }
+    if (tab === 'anadir') return ['Nuevo entreno.', 'Súbelo o apúntalo.', []];
+    if (tab === 'perfil') return [n ? `${n}.` : 'Tu perfil.', 'Reloj, objetivos y ajustes.', []];
+    if (seg === 'objetivos') { const o = proximaCarrera(); return o ? [`${o.objetivo}.`, `Faltan ${nf(faltan(o))} días.`, [o.fecha_txt]] : ['Tus objetivos.', 'Paso a paso.', []]; }
+    if (seg === 'salud') return ['Tu cuerpo.', 'Últimos 30 días.', []];
+    if (!hay) return ['Tu progreso.', 'Aún sin entrenos.', []];
+    if (seg === 'carga') return [`Forma ${nf(e.forma)}.`, `Estás ${e.estado}.`, [`Fatiga ${nf(e.fatiga)}`, `Frescura ${signo(e.frescura)}`]];
+    if (seg === 'fuerza') return ['Tu fuerza.', `${nf(seriesRecientes().length)} series en 28 días.`, []];
+    if (seg === 'carrera') return ['Tu carrera.', `${nf(kmEstaSemana(), 1)} km esta semana.`, []];
+    return [`${nf(R.acts.length)} entrenos.`, 'Todos en un sitio.', [`Desde el ${R.meta.desde}`]];
+  }
+  const kmEstaSemana = () => (R.kmSemana.find((s) => s.semana === iso(lunes(hoy()))) || {}).km_real || 0;
+  function pintarTitular() {
+    const [a, b, sub] = titular();
+    const h = $('#bar-title'); h.textContent = `${a} `; h.append(el('span', null, b));
+    $('#bar-fecha').textContent = hoy().toLocaleDateString('es-ES', {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC'});
+    $('#bar-sub').textContent = sub.filter(Boolean).join('  /  ');
+  }
+
+  // ------------------------------------------------------------ paneles de inicio
+  function pintarPreparacion() {
+    const l = lecturaHoy();
+    $('#i-hoy').hidden = l.puntos == null;
+    if (l.puntos == null) return;
     const chip = $('#i-hoy-chip'); chip.textContent = l.texto; chip.className = `chip is-${l.nivel}`;
+    P.anillo($('#i-anillo'), l.puntos, l.nivel);
     $('#i-hoy-txt').textContent = l.avisos.length ? `Ojo: ${l.avisos.join('; ')}.` : 'Sueño, pulso y carga dentro de lo normal para ti.';
-    const hm = (v) => `${Math.floor(v / 60)} h ${String(Math.round(v % 60)).padStart(2, '0')} min`;
-    $('#i-hoy-datos').replaceChildren(...[['sueno_min', 'Sueño', hm], ['sueno_puntos', 'Calidad del sueño', (v) => `${nf(v)}/100`], ['hrv_ms', 'HRV', (v) => `${nf(v)} ms`], ['fc_reposo', 'Pulso en reposo', (v) => `${nf(v)} ppm`], ['pasos', 'Pasos', (v) => nf(v)]]
-      .filter(([k]) => l.m[k]).map(([k, nombre, fmt]) => {
-        const f = l.m[k], d = el('div');
-        d.append(el('span', 'tlabel', nombre), el('b', null, fmt(f.valor)), el('span', 'tnote', `${f.base ? `media ${fmt(f.base)} · ` : ''}${f.fuente}, ${fechaTxt(parse(f.dia)).replace(/ \d{4}$/, '')}`));
-        return d;
-      }));
+    const fila = (nombre, nota, valor) => { const li = el('li'), t = el('span'); t.append(el('b', null, nombre), el('small', null, nota)); li.append(t, el('span', 'num', valor)); return li; };
+    const filas = [['hrv_ms', 'HRV', (v) => `${nf(v)} ms`], ['fc_reposo', 'Pulso en reposo', (v) => `${nf(v)} ppm`], ['sueno_min', 'Sueño', P.horas], ['sueno_puntos', 'Calidad del sueño', (v) => `${nf(v)}/100`], ['pasos', 'Pasos', (v) => nf(v)]]
+      .filter(([k]) => l.m[k]).map(([k, nombre, fmt]) => fila(nombre, `${l.m[k].base ? `media ${fmt(l.m[k].base)}` : 'aún sin media'} · ${P.corta(l.m[k].dia)}`, fmt(l.m[k].valor)));
+    if (!R.vacio) filas.push(fila('Frescura', 'forma menos fatiga', signo(R.estado.frescura)));
+    $('#i-hoy-datos').replaceChildren(...filas);
+    const dias = Array.from({length: 14}, (_, i) => addDays(hoy(), i - 13));
+    const fres = new Map((R.pmc || []).map((r) => [r.dia, r]));
+    P.barras($('#i-14'), dias.map((d) => ({nombre: P.corta(iso(d)), v: iso(d) === iso(hoy()) ? l.puntos : window.FUENTES.lectura(fres.get(iso(d)) || null, ST.salud, d).puntos})));
+  }
+  function pintarUltimo() {
+    const a = R.vacio ? null : R.acts[R.acts.length - 1];
+    $('#i-ultimo').hidden = !a;
+    if (!a) return;
+    cifra('#i-ultimo-n', a.km ? nf(a.km, 1) : nf(a.min), a.km ? 'km' : 'min');
+    $('#i-ultimo-chip').textContent = ETIQUETA[a.sport];
+    $('#i-ultimo-txt').textContent = [a.nombre, P.corta(iso(a.d)), a.km ? `${nf(a.min)} min` : null, datosDeporte(a), a.fc ? `${nf(a.fc)} ppm` : null].filter(Boolean).join(' / ');
+    $('#i-ultimo-mapa').replaceChildren(...(a.ruta ? [P.ruta(a.ruta, 340, 230, true)] : []));
+  }
+  const cifra = (sel, n, unidad) => $(sel).replaceChildren(String(n), el('small', null, ` ${unidad}`));
+  function pintarCarrera() {
+    const o = proximaCarrera();
+    $('#i-carrera').hidden = !o;
+    if (!o) return;
+    cifra('#i-carrera-n', nf(faltan(o)), faltan(o) === 1 ? 'día' : 'días');
+    $('#i-carrera-txt').textContent = `${o.objetivo}, ${fechaTxt(parse(o.dia))}.${o.meta_min ? ` Meta: ${window.AN.hm(o.meta_min)}.` : ''}`;
+  }
+  // km de carrera; si no corres, horas totales
+  function pintarVolumen() {
+    $('#i-volumen').hidden = R.vacio;
+    if (R.vacio) return;
+    const km = R.kmSemana.filter((s) => s.km_real != null).slice(-12), corre = km.some((s) => s.km_real > 0);
+    const filas = corre ? km.map((s) => ({semana: s.semana, v: s.km_real})) : R.horasSemana.slice(-12).map((s) => ({semana: s.semana, v: ORDEN.reduce((t, k) => t + s[k], 0)}));
+    const u = corre ? 'km' : 'h';
+    cifra('#i-volumen-n', nf(filas[filas.length - 1].v, 1), corre ? 'km corriendo' : 'h');
+    P.barras($('#i-volumen-b'), filas.map((f) => ({nombre: `Semana del ${P.corta(f.semana)}`, v: f.v, txt: `${nf(f.v, 1)} ${u}`})));
+  }
+  function pintarSalud() {
+    const dias = Array.from({length: 30}, (_, i) => iso(addDays(hoy(), i - 29)));
+    [['sueno', 'sueno_min', P.horas, 'de media'], ['hrv', 'hrv_ms', (v) => nf(v), 'ms de media'], ['reposo', 'fc_reposo', (v) => nf(v), 'ppm de media']].forEach(([id, k, fmt, u]) => {
+      const m = new Map(ST.salud.filter((f) => f.metrica === k).map((f) => [f.dia, f.valor])), v = dias.map((d) => m.get(d)).filter(Boolean);
+      if (!v.length) { $(`#g-${id}-n`).textContent = '—'; $(`#g-${id}`).replaceChildren(el('p', 'note', 'Sin datos. Conecta tu reloj en Perfil.')); return; }
+      cifra(`#g-${id}-n`, fmt(v.reduce((s, x) => s + x, 0) / v.length), u);
+      P.barras($(`#g-${id}`), dias.map((d) => ({nombre: P.corta(d), v: m.get(d) ?? null, txt: m.has(d) ? fmt(m.get(d)) : null})));
+    });
+  }
+  function pintarMusculos() {
+    const M = window.MUSCULOS, r = M.repartir(seriesRecientes());
+    $('#musculos').hidden = !r.total;
+    if (!r.total) return;
+    cifra('#mus-n', nf(r.total), 'series');
+    $('#mus-cuerpo').replaceChildren(...M.dibujar(r.porGrupo));
+    $('#mus-lista').replaceChildren(...Object.entries(r.porGrupo).sort((a, b) => b[1] - a[1]).map(([k, n]) => { const li = el('li'); li.append(el('span', null, M.NOMBRE[k]), el('b', null, nf(n))); return li; }));
+    const sin = Object.keys(M.NOMBRE).filter((k) => !r.porGrupo[k]).map((k) => M.NOMBRE[k].toLowerCase());
+    $('#mus-nota').textContent = `Una serie cuenta para cada músculo principal del ejercicio.${sin.length ? ` Sin trabajar: ${sin.join(', ')}.` : ''}${r.sinGrupo.length ? ` No reconozco: ${r.sinGrupo.join(', ')}.` : ''}`;
   }
 
   function filaActividad(a, borrar) {
@@ -236,7 +315,7 @@
     if (o.competicion) tags.append(el('span', 'tag', 'competición'));
     b.append(tags);
     li.append(b);
-    if (o.ruta) li.append(mapaRuta(o.ruta));
+    if (o.ruta) li.append(P.ruta(o.ruta));
     if (borrar && (a.origen === 'manual' || a.origen === 'archivo')) {
       const x = el('button', 'icon-btn', '×'); x.setAttribute('aria-label', 'Borrar entreno');
       x.onclick = async () => { if (await confirmar('Borrar entreno', `¿Borrar «${a.nombre}» del ${a.fecha}?`, 'Borrar')) { ST.acts = ST.acts.filter((y) => y.id !== a.id); await guardar('acts'); recalcular(); toast('Entreno borrado'); } };
@@ -364,6 +443,9 @@
     head.append(fasesUl);
     head.append(el('p', 'note', 'Cada domingo, en «Esta semana», la app recalcula la semana con tus datos reales. Si cambias tus objetivos, regenera el plan.'));
     vista.append(head);
+    const tira = el('div', 'card'), semanas = el('div', 'semanas');
+    tira.append(el('h2', null, 'Semana a semana'), semanas); vista.append(tira);
+    P.semanasHasta(semanas, plan, actual);
     const abierta = (plan.semanas.find((x) => x.semana >= actual) || {}).semana;
     grupos.forEach((g) => {
       vista.append(el('h3', 'pc-grupo', g.fase));
@@ -406,6 +488,7 @@
     $('#sin-historial').hidden = !sinHistorial;
     $('#ss-semana').hidden = sinHistorial || segSem !== 'semana';
     $('#ss-completo').hidden = sinHistorial || segSem !== 'completo';
+    P.calendario($('#cal-mes'), {acts: (R && R.acts) || [], planes: ST.planes, completo: ST.ajustes.planCompleto, hoy: hoy()});
     if (sinHistorial) return;
     if (segSem === 'completo') { pintarCompleto(); return; }
     const w = semanaObjetivo(), wIso = iso(w);
@@ -461,7 +544,7 @@
     editandoPlan = false;
     await guardar('planes', 'ajustes');
     toast('Plan de la semana listo');
-    pintarSemana();
+    pintarVista();
   });
 
   // ------------------------------------------------------------ añadir entreno
@@ -568,7 +651,8 @@
         if (f.paralelo) w.append(el('em', null, f.paralelo));
         li.append(el('span', 'when', f.cuando + (ahora ? ' · ahora' : '')), w); ol.append(li);
       });
-    } else if (seg === 'carga') {
+    } else if (seg === 'salud') pintarSalud();
+    else if (seg === 'carga') {
       if (R.vacio) { sinDatos($('#g-pmc')); sinDatos($('#g-semanas')); return; }
       window.CH.pmc($('#g-pmc'), R);
       window.CH.semanas($('#g-semanas'), R);
@@ -583,6 +667,7 @@
       const tb = $('#t-mejores tbody'); tb.replaceChildren();
       R.mejores.forEach((r) => { const tr = el('tr'); [r.distancia, r.fecha, nf(r.km, 1), `${r.ritmo}/km`].forEach((v, i) => tr.append(el('td', i > 1 ? 'num' : '', v))); tb.append(tr); });
     } else if (seg === 'fuerza') {
+      pintarMusculos();
       const hay = !R.vacio && window.CH.fuerza($('#g-fuerza'), R);
       if (R.vacio) $('#g-fuerza').replaceChildren();
       $('#fuerza-vacio').hidden = !!hay;

@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<meta name="theme-color" content="#f6f7f4" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#121512" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f5f1e9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#081538" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -16,14 +16,16 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=Public+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="style.css">
+<script>try { const t = localStorage.getItem('tema'); if (t) document.documentElement.dataset.theme = t; } catch (e) { /* sin almacenamiento: tema del sistema */ }</script>
 </head>
 <body>
 
 <header class="topbar">
-  <span class="topbar-title" id="bar-title">Inicio</span>
-  <span class="topbar-sub" id="bar-sub"></span>
+  <p class="topbar-fecha" id="bar-fecha"></p>
+  <h1 class="topbar-title" id="bar-title">Entreno</h1>
+  <p class="topbar-sub" id="bar-sub"></p>
 </header>
 
 <main class="views">
@@ -47,7 +49,32 @@
     </div>
 
     <div id="inicio-datos" hidden>
-      <p class="lead">Estás <b id="i-estado">—</b>: frescura <b id="i-fres">—</b>, y tu carga de 28 días cambió <b id="i-cambio">—</b>.</p>
+      <div class="card c-prep" id="i-hoy" hidden>
+        <div class="card-head"><h2>Preparación</h2><span class="chip" id="i-hoy-chip"></span></div>
+        <div class="prep"><div class="anillo" id="i-anillo"></div><ul class="prep-datos" id="i-hoy-datos"></ul></div>
+        <p class="note" id="i-hoy-txt"></p>
+        <div><span class="tlabel">Últimos 14 días</span><div id="i-14"></div></div>
+        <details class="how"><summary>¿Cómo se calcula?</summary><p>Combina sueño (30 %), HRV (30 %), pulso en reposo (20 %) y frescura (20 %), comparados con tu media de 28 días. 75 es un día normal para ti. Es orientativo, no un dato médico.</p></details>
+      </div>
+
+      <div class="card c-ultimo" id="i-ultimo" hidden>
+        <div class="card-head"><h2>Último entreno</h2><span class="chip is-muted" id="i-ultimo-chip"></span></div>
+        <p class="cifra" id="i-ultimo-n"></p>
+        <p class="note" id="i-ultimo-txt"></p>
+        <div id="i-ultimo-mapa"></div>
+      </div>
+
+      <div class="card c-carrera" id="i-carrera" hidden>
+        <div class="card-head"><h2>Cuenta atrás</h2></div>
+        <p class="cifra" id="i-carrera-n"></p>
+        <p class="note" id="i-carrera-txt"></p>
+      </div>
+
+      <div class="card c-volumen" id="i-volumen" hidden>
+        <div class="card-head"><h2>Esta semana</h2><span class="chip is-muted">12 semanas</span></div>
+        <p class="cifra" id="i-volumen-n"></p>
+        <div id="i-volumen-b"></div>
+      </div>
 
       <div class="tiles">
         <div class="tile">
@@ -68,23 +95,17 @@
         </div>
       </div>
 
-      <div class="card" id="i-hoy" hidden>
-        <div class="card-head"><h2>Cómo estás hoy</h2><span class="chip" id="i-hoy-chip"></span></div>
-        <p class="note" id="i-hoy-txt"></p>
-        <div class="hoy-datos" id="i-hoy-datos"></div>
-      </div>
-
-      <div class="card">
-        <div class="card-head"><h2>Esta semana</h2><button class="link" data-goto="semana">Ver plan</button></div>
+      <div class="card c-plan">
+        <div class="card-head"><h2>Tu plan</h2><button class="link" data-goto="semana">Ver plan</button></div>
         <div id="i-semana"></div>
       </div>
 
-      <div class="card" id="i-objetivo-card">
+      <div class="card c-objetivos" id="i-objetivo-card">
         <div class="card-head"><h2>Tus objetivos</h2><button class="link" data-goto="progreso">Detalles</button></div>
         <div id="i-objetivo" class="goal-list"></div>
       </div>
 
-      <div class="card">
+      <div class="card c-ultimos">
         <div class="card-head"><h2>Últimos entrenos</h2><button class="link" data-goto="progreso" data-anchor="historial">Historial</button></div>
         <ul class="list" id="i-ultimos"></ul>
       </div>
@@ -98,6 +119,7 @@
       <button role="tab" data-sseg="completo">Plan completo</button>
     </div>
     <p class="callout" id="sin-historial" hidden>Para crear tu plan necesito saber de dónde partes. Importa tu Strava (en Perfil) o registra al menos 4 entrenos en 2 semanas distintas con el botón +.</p>
+    <div class="card" id="cal-mes"></div>
     <div id="ss-semana" class="stack">
       <div class="card" id="plan-form-card">
         <h2 id="plan-form-titulo">¿Cuántos días vas a entrenar?</h2>
@@ -175,6 +197,7 @@
   <section class="view" id="v-progreso" data-title="Progreso" hidden>
     <div class="seg" role="tablist">
       <button role="tab" class="on" data-seg="objetivos">Objetivos</button>
+      <button role="tab" data-seg="salud">Salud</button>
       <button role="tab" data-seg="carga">Carga</button>
       <button role="tab" data-seg="carrera">Carrera</button>
       <button role="tab" data-seg="fuerza">Fuerza</button>
@@ -185,6 +208,11 @@
       <div class="card"><h2>Km de carrera por semana</h2><p class="note">Barras llenas: lo que has corrido. Huecas: el plan, con una semana de descarga cada cuatro.</p>
         <ul class="legend"><li><i class="sw0"></i>Real</li><li><i class="sw1 hollow"></i>Plan</li></ul><div class="chart h-wk" id="g-plan"></div></div>
       <div class="card"><h2>Plan por fases</h2><ol class="phases" id="fases"></ol></div>
+    </div>
+    <div class="seg-view" id="s-salud" hidden>
+      <div class="card"><h2>Sueño</h2><p class="cifra" id="g-sueno-n"></p><div id="g-sueno"></div></div>
+      <div class="card"><h2>HRV</h2><p class="cifra" id="g-hrv-n"></p><div id="g-hrv"></div></div>
+      <div class="card"><h2>Pulso en reposo</h2><p class="cifra" id="g-reposo-n"></p><div id="g-reposo"></div></div>
     </div>
     <div class="seg-view" id="s-carga" hidden>
       <div class="card"><h2>Forma, fatiga y frescura</h2><p class="note">Últimos 12 meses. La forma sube con constancia; frescura positiva antes de competir.</p><div class="chart h-pmc" id="g-pmc"></div></div>
@@ -197,6 +225,8 @@
       <div class="card"><h2>Mejores ritmos</h2><div class="tablewrap"><table class="table" id="t-mejores"><thead><tr><th>Distancia</th><th>Fecha</th><th class="num">Km</th><th class="num">Ritmo</th></tr></thead><tbody></tbody></table></div></div>
     </div>
     <div class="seg-view" id="s-fuerza" hidden>
+      <div class="card" id="musculos" hidden><div class="card-head"><h2>Mapa muscular</h2><span class="chip is-muted">28 días</span></div>
+        <p class="cifra" id="mus-n"></p><div class="cuerpos" id="mus-cuerpo"></div><ul class="mus-lista" id="mus-lista"></ul><p class="note" id="mus-nota"></p></div>
       <div class="card"><h2>1RM estimado</h2><p class="note">Mejor serie de cada sesión de los últimos 6 meses (fórmula de Epley). Sale de las series de Hevy que llegan en tu export de Strava o que pegas al añadir un entreno.</p>
         <div class="mult" id="g-fuerza"></div><p class="note" id="fuerza-vacio" hidden>Aún no hay sesiones de fuerza con series.</p></div>
     </div>
@@ -336,6 +366,12 @@
       </div>
       <button class="btn danger" id="b-borrar">Borrar todos mis datos</button>
     </div>
+    <div class="card">
+      <h2>Aspecto</h2>
+      <div class="seg" id="tema" role="group" aria-label="Aspecto">
+        <button type="button" data-tema="">Automático</button><button type="button" data-tema="light">Claro</button><button type="button" data-tema="dark">Azul noche</button>
+      </div>
+    </div>
     <p class="note center">Entreno · tus entrenos se guardan en este dispositivo. Solo sale lo que envíes al asistente: tu mensaje, tu plan y un resumen de tu historial.</p>
   </section>
 </main>
@@ -388,6 +424,8 @@
 <script src="js/importar.js"></script>
 <script src="js/planner.js"></script>
 <script src="js/charts.js"></script>
+<script src="js/panel.js"></script>
+<script src="js/musculos.js"></script>
 <script src="js/app.js"></script>
 <script src="js/asistente.js"></script>
 <script src="js/sync.js"></script>

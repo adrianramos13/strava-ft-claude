@@ -4,7 +4,7 @@ import struct
 from pathlib import Path
 
 PUNTOS = [(8, 32), (16, 22), (23, 27), (31, 14), (40, 23)]  # misma línea que icon.svg (lienzo 48)
-FONDO, LINEA = (15, 118, 110), (255, 255, 255)
+FONDO, LINEA = (20, 64, 143), (255, 255, 255)
 
 
 def dist_segmento(px, py, a, b):

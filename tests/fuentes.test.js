@@ -74,8 +74,8 @@ test('lee sueño y recuperación; ignora vacíos y el pulso estimado', () => {
 
 test('resume el recorrido conservando inicio y fin', () => {
   const r = F.resumirRuta([null, ...Array.from({length: 500}, (_, i) => [i, i])]);
-  assert.strictEqual(r.length, 60);
-  assert.deepStrictEqual(plano([r[0], r[59]]), [[0, 0], [499, 499]]);
+  assert.strictEqual(r.length, 200);
+  assert.deepStrictEqual(plano([r[0], r[199]]), [[0, 0], [499, 499]]);
   assert.strictEqual(F.resumirRuta(null), null);
 });
 
@@ -85,9 +85,11 @@ test('lectura conjunta: compara con la media propia, avisa y no usa datos viejos
   const f = (metrica, n, valor) => ({metrica, dia: dia(n), valor, fuente: 'Suunto'});
   const base = Array.from({length: 10}, (_, i) => [f('hrv_ms', i + 1, 60), f('fc_reposo', i + 1, 50)]).flat();
   assert.strictEqual(F.lectura({frescura: 0}, [...base, f('hrv_ms', 0, 61), f('fc_reposo', 0, 50), f('sueno_min', 0, 480)], hoy).nivel, 'ok');
+  assert.strictEqual(F.lectura({frescura: 0}, [...base, f('hrv_ms', 0, 60), f('fc_reposo', 0, 50), f('sueno_min', 0, 360)], hoy).puntos, 75);
   const mal = F.lectura({frescura: -35}, [...base, f('hrv_ms', 0, 40), f('fc_reposo', 0, 58), f('sueno_min', 0, 300)], hoy);
   assert.strictEqual(mal.nivel, 'bad');
   assert.strictEqual(mal.avisos.length, 4);
+  assert.ok(mal.puntos <= 59);
   assert.strictEqual(F.lectura(null, [f('sueno_min', 3, 300)], hoy).texto, null);
   assert.strictEqual(F.lectura(null, [f('hrv_ms', 0, 20)], hoy).avisos.length, 0, 'sin media propia no hay aviso');
 });
