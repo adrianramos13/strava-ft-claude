@@ -68,6 +68,12 @@
         </div>
       </div>
 
+      <div class="card" id="i-hoy" hidden>
+        <div class="card-head"><h2>Cómo estás hoy</h2><span class="chip" id="i-hoy-chip"></span></div>
+        <p class="note" id="i-hoy-txt"></p>
+        <div class="hoy-datos" id="i-hoy-datos"></div>
+      </div>
+
       <div class="card">
         <div class="card-head"><h2>Esta semana</h2><button class="link" data-goto="semana">Ver plan</button></div>
         <div id="i-semana"></div>
@@ -195,7 +201,7 @@
         <div class="mult" id="g-fuerza"></div><p class="note" id="fuerza-vacio" hidden>Aún no hay sesiones de fuerza con series.</p></div>
     </div>
     <div class="seg-view" id="s-historial" hidden>
-      <div class="card"><h2>Historial</h2><p class="note">Los entrenos añadidos a mano llevan la etiqueta «manual» y se pueden borrar. Al importar Strava se sustituyen por la versión de Strava si coinciden.</p><ul class="list" id="historial"></ul></div>
+      <div class="card"><h2>Historial</h2><p class="note">Cada entreno indica de dónde viene. Si está en varias fuentes cuenta una sola vez; si subiste el export de Strava, manda esa versión. Los manuales y de archivo se pueden borrar.</p><ul class="list" id="historial"></ul></div>
     </div>
   </section>
 
@@ -219,7 +225,23 @@
     </div>
 
     <div class="card">
-      <h2>Perfil de Strava</h2>
+      <div class="card-head"><h2>Reloj Suunto</h2><span class="chip" id="c-chip"></span></div>
+      <form class="form" id="c-form">
+        <p class="note">Trae solos tus entrenos, sueño, HRV y pulso en reposo a través de intervals.icu (gratis). En intervals.icu ve a <b>Settings → Developer Settings</b>, crea una <b>API key</b> y pégala aquí. Se guarda solo en este dispositivo.</p>
+        <label>Clave de intervals.icu<input type="password" id="c-clave" autocomplete="off" required></label>
+        <button class="btn primary" type="submit">Conectar</button>
+      </form>
+      <div class="stack" id="c-estado" hidden>
+        <p class="note"><b>Entrenos.</b> <span id="c-entrenos"></span></p>
+        <p class="note"><b>Sueño y recuperación.</b> <span id="c-salud"></span></p>
+        <p class="callout" id="c-ocultos" hidden></p>
+        <div class="row-btns"><button class="btn" id="c-sync">Sincronizar ahora</button><button class="btn danger" id="c-desconectar">Desconectar</button></div>
+        <p class="note">Se actualiza al abrir la app y cada 15 minutos mientras está abierta. No es en directo: antes, el reloj tiene que sincronizar con la app de Suunto.</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Importar Strava desde un archivo</h2>
       <p id="p-import-estado" class="note">Aún no has importado tu Strava.</p>
       <label class="btn primary file"><input type="file" accept=".zip,.csv,.json,application/zip,text/csv,application/json" data-import-strava hidden>Subir export de Strava (zip)</label>
       <details class="how"><summary>¿Cómo consigo el export?</summary>
@@ -314,7 +336,7 @@
       </div>
       <button class="btn danger" id="b-borrar">Borrar todos mis datos</button>
     </div>
-    <p class="note center">Entreno · tus datos no salen de este dispositivo, salvo lo que envíes al asistente.</p>
+    <p class="note center">Entreno · tus entrenos se guardan en este dispositivo. Solo sale lo que envíes al asistente: tu mensaje, tu plan y un resumen de tu historial.</p>
   </section>
 </main>
 
@@ -362,10 +384,12 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="js/analysis.js"></script>
+<script src="js/fuentes.js"></script>
 <script src="js/importar.js"></script>
 <script src="js/planner.js"></script>
 <script src="js/charts.js"></script>
 <script src="js/app.js"></script>
 <script src="js/asistente.js"></script>
+<script src="js/sync.js"></script>
 </body>
 </html>

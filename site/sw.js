@@ -1,7 +1,7 @@
 /* Service worker: la app funciona sin conexión y avisa los domingos donde el navegador lo permite. */
-const VERSION = 'entreno-v18';
+const VERSION = 'entreno-v19';
 const APP = ['./', 'index.html', 'style.css', 'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png',
-  'js/analysis.js', 'js/importar.js', 'js/planner.js', 'js/charts.js', 'js/app.js', 'js/asistente.js',
+  'js/analysis.js', 'js/fuentes.js', 'js/importar.js', 'js/planner.js', 'js/charts.js', 'js/app.js', 'js/asistente.js', 'js/sync.js',
   'https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js', 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'];
 
 self.addEventListener('install', (e) => {
@@ -30,7 +30,7 @@ self.addEventListener('fetch', (e) => {
 
 // red primero (para recibir mejoras), caché si no hay conexión
 self.addEventListener('fetch', (e) => {
-  if (e.request.method !== 'GET') return;
+  if (e.request.method !== 'GET' || e.request.url.startsWith('https://intervals.icu/')) return;  // la sincronización nunca se sirve de caché
   const propio = e.request.url.startsWith(self.location.origin);
   e.respondWith(fetch(e.request, propio ? {cache: 'no-cache'} : {}).then((r) => {
     if (r.ok && (e.request.url.startsWith(self.location.origin) || e.request.url.includes('cdnjs.cloudflare.com'))) {

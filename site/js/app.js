@@ -30,7 +30,7 @@
       return new Promise((res) => { const t = this.db.transaction('kv', 'readwrite'); t.objectStore('kv').clear(); t.oncomplete = () => res(); });
     },
   };
-  const ST = {perfil: {nombre: '', objetivos: []}, acts: [], planes: {}, ajustes: {}};
+  const ST = {perfil: {nombre: '', objetivos: []}, acts: [], planes: {}, ajustes: {}, salud: []};
   const guardar = (...ks) => Promise.all(ks.map((k) => DB.set(k, ST[k])));
   let R = null;
 
@@ -52,7 +52,9 @@
   const nivelObj = (e) => ({'en camino': 'ok', 'conseguido': 'ok', 'alcanzable': 'warn', 'exigente': 'bad'}[e] || 'muted');
 
   function recalcular() {
-    try { R = analizar(ST.acts, ST.perfil); } catch (e) { console.error(e); R = null; toast('No he podido calcular las métricas: ' + e.message); }
+    // el pulso en reposo medido manda sobre el escrito a mano
+    const reposo = window.FUENTES.fcReposo(ST.salud, hoy());
+    try { R = analizar(window.FUENTES.unificar(ST.acts), reposo ? {...ST.perfil, fc_reposo: reposo} : ST.perfil); } catch (e) { console.error(e); R = null; toast('No he podido calcular las métricas: ' + e.message); }
     pintar();
   }
 
@@ -144,9 +146,10 @@
     $('#banner-domingo').hidden = !((dow === 0 || dow === 1) && !ST.planes[semObj]);
     const ult = ST.ajustes.ultimaImportacion;
     const dias = ult ? Math.floor((Date.now() - new Date(ult.fecha)) / 864e5) : null;
-    $('#banner-import').hidden = !(ST.acts.length && (dias == null || dias >= 7));
+    $('#banner-import').hidden = !!(window.SYNC && window.SYNC.conectado()) || !(ST.acts.length && (dias == null || dias >= 7));
     $('#banner-import-txt').textContent = dias == null ? 'Importa tu export de Strava para que las métricas sean precisas.' : `Tu última importación fue hace ${dias} días.`;
     if (!R) return;
+    pintarEstadoHoy();
 
     if (hayDatos) {
       const e = R.estado;
@@ -184,6 +187,41 @@
     (R.recientes || []).slice(0, 5).forEach((a) => ul.append(filaActividad(a)));
   }
 
+  // ritmo o velocidad (según deporte), potencia, cadencia, desnivel y calorías, si los hay
+  function datosDeporte(o) {
+    const v = o.km && o.min ? o.km / (o.min / 60) : null;
+    return [
+      v && (o.sport === 'run' || o.sport === 'walk') ? `${ritmo(60 / v)}/km` : v && o.sport === 'swim' ? `${ritmo(6 / v)}/100 m` : v ? `${nf(v, 1)} km/h` : null,
+      o.potencia ? `${nf(o.potencia)} W` : null,
+      o.cadencia ? (o.sport === 'run' ? `${nf(o.cadencia < 120 ? o.cadencia * 2 : o.cadencia)} pasos/min` : `${nf(o.cadencia)} rpm`) : null,  // al correr, algunas fuentes cuentan una sola pierna
+      o.desnivel ? `+${nf(o.desnivel)} m` : null, o.calorias ? `${nf(o.calorias)} kcal` : null].filter(Boolean).join(' · ');
+  }
+  function mapaRuta(p) {
+    const k = Math.cos(p[0][0] * Math.PI / 180), xs = p.map((q) => q[1] * k), ys = p.map((q) => -q[0]);
+    const x0 = Math.min(...xs), y0 = Math.min(...ys), esc = 44 / (Math.max(Math.max(...xs) - x0, Math.max(...ys) - y0) || 1);
+    const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), l = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+    s.setAttribute('viewBox', '0 0 48 48'); s.setAttribute('class', 'ruta'); s.setAttribute('role', 'img'); s.setAttribute('aria-label', 'Recorrido GPS');
+    l.setAttribute('points', xs.map((x, i) => `${(2 + (x - x0) * esc).toFixed(1)},${(2 + (ys[i] - y0) * esc).toFixed(1)}`).join(' '));
+    s.append(l); return s;
+  }
+  const FUENTE = {strava: 'Strava', suunto: 'Suunto', intervals: 'intervals.icu', archivo: 'archivo', manual: 'manual'};
+
+  // carga de entreno + sueño y recuperación
+  function pintarEstadoHoy() {
+    const l = window.FUENTES.lectura(R.vacio ? null : R.estado, ST.salud, hoy());
+    $('#i-hoy').hidden = !l.texto;
+    if (!l.texto) return;
+    const chip = $('#i-hoy-chip'); chip.textContent = l.texto; chip.className = `chip is-${l.nivel}`;
+    $('#i-hoy-txt').textContent = l.avisos.length ? `Ojo: ${l.avisos.join('; ')}.` : 'Sueño, pulso y carga dentro de lo normal para ti.';
+    const hm = (v) => `${Math.floor(v / 60)} h ${String(Math.round(v % 60)).padStart(2, '0')} min`;
+    $('#i-hoy-datos').replaceChildren(...[['sueno_min', 'Sueño', hm], ['sueno_puntos', 'Calidad del sueño', (v) => `${nf(v)}/100`], ['hrv_ms', 'HRV', (v) => `${nf(v)} ms`], ['fc_reposo', 'Pulso en reposo', (v) => `${nf(v)} ppm`], ['pasos', 'Pasos', (v) => nf(v)]]
+      .filter(([k]) => l.m[k]).map(([k, nombre, fmt]) => {
+        const f = l.m[k], d = el('div');
+        d.append(el('span', 'tlabel', nombre), el('b', null, fmt(f.valor)), el('span', 'tnote', `${f.base ? `media ${fmt(f.base)} · ` : ''}${f.fuente}, ${fechaTxt(parse(f.dia)).replace(/ \d{4}$/, '')}`));
+        return d;
+      }));
+  }
+
   function filaActividad(a, borrar) {
     const li = el('li', 'act');
     li.append(el('span', `dot sp-${a.sport}`));
@@ -191,8 +229,14 @@
     const t = el('div', 'act-top'); t.append(el('b', null, a.nombre || a.deporte), el('span', 'act-carga', `${a.carga} pts`));
     const m = el('div', 'act-meta', [a.fecha, a.deporte, a.duracion, a.km ? `${nf(a.km, 1)} km` : null, a.fc ? `${nf(a.fc)} ppm` : null].filter(Boolean).join(' · '));
     b.append(t, m);
-    if (a.origen === 'manual' || a.origen === 'archivo') b.append(el('span', 'tag', a.origen === 'archivo' ? 'subida' : 'manual'));
+    const o = a.original, mas = datosDeporte(o);
+    if (mas) b.append(el('div', 'act-meta', mas));
+    const tags = el('div', 'pc-tags');
+    tags.append(el('span', 'tag', [...new Set(o.fuentes)].map((f) => FUENTE[f] || f).join(' + ')));
+    if (o.competicion) tags.append(el('span', 'tag', 'competición'));
+    b.append(tags);
     li.append(b);
+    if (o.ruta) li.append(mapaRuta(o.ruta));
     if (borrar && (a.origen === 'manual' || a.origen === 'archivo')) {
       const x = el('button', 'icon-btn', '×'); x.setAttribute('aria-label', 'Borrar entreno');
       x.onclick = async () => { if (await confirmar('Borrar entreno', `¿Borrar «${a.nombre}» del ${a.fecha}?`, 'Borrar')) { ST.acts = ST.acts.filter((y) => y.id !== a.id); await guardar('acts'); recalcular(); toast('Entreno borrado'); } };
@@ -434,8 +478,6 @@
   $('#f-rpe').addEventListener('input', () => { $('#f-rpe-v').textContent = $('#f-rpe').value; });
   const esJson = (f) => /\.json$/i.test(f.name) || f.type.includes('json');
   let archivoExtra = null;  // datos del archivo que el formulario no muestra (FC máx., desnivel)
-  // repetida si empieza a la misma hora (±10 min) o si es el mismo día, deporte y duración parecida
-  const mismoArchivo = (a, b) => Math.abs(new Date(a.fecha) - new Date(b.fecha)) < 10 * 60000 || mismoEntreno(a, b);
   // guarda directamente una lista de archivos de actividad (varios desde el selector o compartidos desde otra app)
   async function guardarArchivos(files) {
     let ok = 0, rep = 0; const fallos = [];
@@ -444,14 +486,14 @@
         if (esJson(f)) {  // actividades de la API de Strava: se añaden, sin borrar las que ya hay
           const {acts} = await window.IMP.leerStrava(f);
           for (const a of acts) {
-            if (ST.acts.some((b) => b.id === a.id || mismoArchivo(a, b))) rep++; else { ST.acts.push(a); ok++; }
+            if (ST.acts.some((b) => b.id === a.id)) rep++; else { ST.acts.push(a); ok++; }
           }
           continue;
         }
         const t = await window.IMP.leerActividad(f);
         const a = {id: 'f' + Date.now() + '-' + ok, origen: 'archivo', tipo: '', esfuerzo: null, rpe: null, descripcion: null, ...t,
           sport: t.sport || 'other', nombre: t.nombre || NOMBRE_DEF[t.sport || 'other']};
-        if (ST.acts.some((b) => mismoArchivo(a, b))) { rep++; continue; }
+        if (ST.acts.some((b) => b.origen === 'archivo' && window.FUENTES.esDuplicada(a, b))) { rep++; continue; }
         ST.acts.push(a); ok++;
       } catch (err) { fallos.push(`${f.name} (${err.message})`); }
     }
@@ -551,7 +593,7 @@
       const lista = R.acts.slice().reverse().slice(0, 150).map((a) => ({
         id: a.id, fecha: fechaTxt(a.d), nombre: a.nombre, sport: a.sport, deporte: ETIQUETA[a.sport],
         duracion: a.min >= 60 ? `${Math.floor(a.min / 60)} h ${String(Math.round(a.min % 60)).padStart(2, '0')} min` : `${Math.round(a.min)} min`,
-        km: a.km || null, fc: a.fc, carga: Math.round(a.carga), origen: a.origen}));
+        km: a.km || null, fc: a.fc, carga: Math.round(a.carga), origen: a.origen, original: a}));
       lista.forEach((a) => ul.append(filaActividad(a, true)));
       if (R.acts.length > 150) ul.append(el('li', 'note', `Y ${R.acts.length - 150} entrenos más antiguos.`));
     }
@@ -671,8 +713,6 @@
   });
 
   // importación de Strava (inicio y perfil)
-  const mismoEntreno = (s, m) => s.fecha.slice(0, 10) === m.fecha.slice(0, 10) && deporte(s) === (m.sport || deporte(m))
-    && Math.abs(s.seg_mov - m.seg_mov) <= 0.35 * Math.max(s.seg_mov, m.seg_mov);
   $$('[data-import-strava]').forEach((inp) => inp.addEventListener('change', async (e) => {
     const f = e.target.files[0]; e.target.value = '';
     if (!f) return;
@@ -680,14 +720,13 @@
     try {
       const {acts, perfil} = await window.IMP.leerStrava(f);
       const manual = ST.acts.filter((a) => a.origen !== 'strava');
-      const quedan = manual.filter((m) => !acts.some((s) => mismoEntreno(s, m)));
-      ST.acts = acts.concat(quedan);
+      const sust = manual.filter((m) => acts.some((s) => window.FUENTES.esDuplicada(s, m))).length;
+      ST.acts = acts.concat(manual);  // las repetidas se unifican al calcular
       if (!ST.perfil.nombre && perfil && perfil.nombre) ST.perfil.nombre = perfil.nombre;
       ST.ajustes.ultimaImportacion = {fecha: new Date().toISOString(), n: acts.length};
       await guardar('acts', 'perfil', 'ajustes');
       recalcular();
-      const sust = manual.length - quedan.length;
-      toast(`Importadas ${nf(acts.length)} actividades${sust ? `; ${sust === 1 ? '1 añadida a mano se ha sustituido' : `${sust} añadidas a mano se han sustituido`} por su versión de Strava` : ''}.`);
+      toast(`Importadas ${nf(acts.length)} actividades${sust ? `; ${sust === 1 ? '1 que ya tenías se ha unido' : `${sust} que ya tenías se han unido`} a su versión de Strava` : ''}.`);
     } catch (err) { console.error(err); toast('No he podido importar: ' + err.message); }
   }));
 
@@ -734,14 +773,15 @@
       const d = JSON.parse(await f.text());
       if (!d.perfil || !Array.isArray(d.acts)) throw new Error('no es una copia de Entreno');
       if (!(await confirmar('Restaurar copia', `Se sustituirán tus datos actuales por la copia del ${d.exportado ? fechaTxt(new Date(d.exportado)) : 'archivo'}.`, 'Restaurar'))) return;
-      ['perfil', 'acts', 'planes', 'ajustes'].forEach((k) => { ST[k] = d[k] || (k === 'acts' ? [] : {}); });
-      await guardar('perfil', 'acts', 'planes', 'ajustes'); recalcular(); toast('Copia restaurada');
+      ['perfil', 'acts', 'planes', 'ajustes', 'salud'].forEach((k) => { ST[k] = d[k] || (k === 'acts' || k === 'salud' ? [] : {}); });
+      await guardar('perfil', 'acts', 'planes', 'ajustes', 'salud'); recalcular(); toast('Copia restaurada');
     } catch (err) { toast('No he podido restaurar: ' + err.message); }
   });
   $('#b-borrar').addEventListener('click', async () => {
     if (!(await confirmar('Borrar todo', 'Se borrarán tu perfil, objetivos, entrenos y planes de este dispositivo. No se puede deshacer.', 'Borrar todo'))) return;
+    await window.SYNC.desconectar();
     await DB.clear();
-    ST.perfil = {nombre: '', objetivos: []}; ST.acts = []; ST.planes = {}; ST.ajustes = {};
+    ST.perfil = {nombre: '', objetivos: []}; ST.acts = []; ST.planes = {}; ST.ajustes = {}; ST.salud = [];
     recalcular(); toast('Datos borrados');
   });
 
@@ -768,10 +808,10 @@
   }
 
   // ------------------------------------------------------------ arranque
-  (async () => {
+  const listo = (async () => {
     const ok = await DB.open();
     if (!ok) toast('Este navegador no deja guardar datos: se perderán al cerrar.');
-    for (const k of ['perfil', 'acts', 'planes', 'ajustes']) { const v = await DB.get(k); if (v) ST[k] = v; }
+    for (const k of ['perfil', 'acts', 'planes', 'ajustes', 'salud']) { const v = await DB.get(k); if (v) ST[k] = v; }
     ST.perfil.objetivos = ST.perfil.objetivos || [];
     recalcular();
     const compartido = location.hash === '#compartido';
@@ -781,5 +821,5 @@
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   })();
 
-  window.APP = {ST, get R() { return R; }, recalcular, guardar, ir, pintar, semanaObjetivo};
+  window.APP = {ST, get R() { return R; }, recalcular, guardar, ir, pintar, semanaObjetivo, DB, toast, confirmar, listo};
 })();

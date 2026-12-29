@@ -229,7 +229,7 @@
     const recientes = acts.slice(-20).reverse().map((a) => ({
       id: a.id, fecha: fechaTxt(a.d), dia: iso(a.d), nombre: a.nombre, sport: a.sport, deporte: ETIQUETA[a.sport],
       duracion: a.min >= 60 ? `${Math.floor(a.min / 60)} h ${String(Math.round(a.min % 60)).padStart(2, '0')} min` : `${Math.round(a.min)} min`,
-      km: a.km || null, fc: a.fc, carga: Math.round(a.carga), carga_tipo: a.carga_tipo, origen: a.origen}));
+      km: a.km || null, fc: a.fc, carga: Math.round(a.carga), carga_tipo: a.carga_tipo, origen: a.origen, original: a}));
 
     return {
       meta: {total: acts.length, desde: fechaTxt(acts[0].d), hoy: iso(hoy), fc_max: fcMax,

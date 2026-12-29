@@ -130,6 +130,12 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .sp-run { background: var(--s0); } .sp-hyrox { background: var(--s1); } .sp-strength { background: var(--s2); } .sp-bike { background: var(--s3); }
 .sp-swim { background: var(--s4); } .sp-walk { background: var(--s5); } .sp-other { background: var(--s6); }
 
+.ruta { width: 48px; height: 48px; flex-shrink: 0; }
+.ruta polyline { fill: none; stroke: var(--accent); stroke-width: 1.5; stroke-linejoin: round; }
+.hoy-datos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.hoy-datos div { display: flex; flex-direction: column; min-width: 0; }
+.is-muted { color: var(--muted); }
+
 /* semana */
 .days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
 .day { aspect-ratio: 1; max-width: 100%; border-radius: 50%; border: 1px solid var(--line); background: var(--bg); font-weight: 600; cursor: pointer; padding: 0; }
