@@ -1,7 +1,7 @@
 /* Service worker: la app funciona sin conexión. */
-const VERSION = 'entreno-v21';
+const VERSION = 'entreno-v24';
 const APP = ['./', 'index.html', 'style.css', 'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png',
-  'js/analysis.js', 'js/fuentes.js', 'js/importar.js', 'js/charts.js', 'js/panel.js', 'js/musculos.js', 'js/kpi.js', 'js/mapa.js', 'js/actividades.js', 'js/cuerpo.js', 'js/retos.js', 'js/perfil.js', 'js/app.js', 'js/sync.js',
+  'js/analysis.js', 'js/fuentes.js', 'js/importar.js', 'js/charts.js', 'js/panel.js', 'js/musculos.js', 'js/kpi.js', 'js/mapa.js', 'js/actividades.js', 'js/cuerpo.js', 'js/retos.js', 'js/perfil.js', 'js/nutricion.js', 'js/alimentacion.js', 'js/fusion.js', 'js/nube.js', 'js/app.js', 'js/dispositivos.js', 'js/sync.js',
   'https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js', 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js',
   'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js', 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css'];
 

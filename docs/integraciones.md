@@ -28,6 +28,26 @@ Antes, el reloj tiene que sincronizar con la app de Suunto. Los recorridos GPS l
 
 Las pulsaciones, el ritmo segundo a segundo y el mapa completo se descargan la primera vez que abres una actividad y quedan guardados en el dispositivo.
 
+## Varios dispositivos
+Un repositorio privado de GitHub hace de almacén común; no hay base de datos ni servidor.
+
+1. Crea un repositorio **privado**, por ejemplo `entreno-datos`. No uses el del código, que es público: la app rechaza los repositorios públicos.
+2. Crea un [token *fine-grained*](https://github.com/settings/personal-access-tokens/new) con *Only select repositories* → ese repositorio y *Contents: Read and write*.
+3. En cada dispositivo, *Perfil → Mis dispositivos*: pega el token y pulsa *Conectar*.
+
+**Qué se comparte:** todo lo que se guarda en la app (perfil, retos, comidas, agua, objetivos, fotos, historial de Strava).
+**Qué no:** el token, la clave de intervals.icu y lo que llega del reloj, que cada dispositivo descarga por su cuenta.
+
+**Cuándo:** al abrir la app, al volver a ella, 3 segundos después de cada cambio y cada 5 minutos. Sin conexión se guarda en el dispositivo y se sube después.
+
+**Si dos dispositivos cambian cosas a la vez**, se suman. Si cambian el mismo campo del mismo registro, gana el último que sincroniza. Si uno borra
+un registro y el otro lo edita, se conserva. La fusión está en [`site/js/fusion.js`](../site/js/fusion.js) y el envío en [`site/js/nube.js`](../site/js/nube.js).
+
+**Datos nuevos:** basta con añadirlos a `inicial()` en [`site/js/app.js`](../site/js/app.js) y guardarlos con `guardar()`. Se sincronizan solos.
+
+**Ten en cuenta:** GitHub conserva el historial, así que lo borrado sigue en versiones antiguas del repositorio privado. Si pierdes un dispositivo,
+borra el token en GitHub.
+
 ## Mapas
 Las calles son de [OpenStreetMap](https://www.openstreetmap.org/copyright), que recibe la zona que ves en pantalla (no el recorrido).
 Para el municipio se le envía el punto de salida redondeado a 1 km, una vez por zona. Sin conexión se ve solo la forma del recorrido.

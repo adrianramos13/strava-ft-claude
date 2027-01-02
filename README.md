@@ -3,11 +3,13 @@
 App web gratuita para entender tus entrenos y tu cuerpo: fatiga, recuperación, estrés, zonas del cuerpo cargadas,
 pulsaciones, mapas de cada salida y calendario con tus próximos retos.
 
-- **Privada.** Funciona en el navegador y tus entrenos se guardan **solo en tu dispositivo** (IndexedDB).
+- **Privada.** Funciona en el navegador y tus entrenos se guardan **en tu dispositivo** (IndexedDB).
   Los mapas son de OpenStreetMap, que recibe la zona que miras: [detalle](docs/integraciones.md#mapas).
 - **Sincronización automática y gratuita** de entrenos, sueño y recuperación del reloj Suunto a través de intervals.icu.
   Instalación y límites: [docs/integraciones.md](docs/integraciones.md).
-- **Cada persona en su dispositivo.** Todos usáis el mismo enlace y cada uno tiene su perfil, sus retos y sus entrenos.
+- **En todos tus dispositivos, sin base de datos.** Si quieres, lo que apuntas en el móvil aparece en el iPad y al revés, a través de un
+  repositorio **privado** de GitHub tuyo: [cómo conectarlo](docs/integraciones.md#varios-dispositivos).
+- **Cada persona con lo suyo.** Todos usáis el mismo enlace y cada uno tiene su perfil, sus retos y sus entrenos.
 - **Se instala como una app** con "Añadir a pantalla de inicio" y funciona sin conexión.
 
 ## Qué hay en cada pantalla

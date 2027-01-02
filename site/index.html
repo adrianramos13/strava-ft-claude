@@ -119,6 +119,11 @@
     </div>
   </section>
 
+  <!-- ============================== ALIMENTACIÓN -->
+  <section class="view" id="v-alimentacion" hidden>
+    <div class="mosaico" id="ali"></div>
+  </section>
+
   <!-- ============================== PERFIL -->
   <section class="view" id="v-perfil" hidden>
     <div class="mosaico" id="ficha"></div>
@@ -137,6 +142,23 @@
         <p class="callout" id="c-ocultos" hidden></p>
         <div class="row-btns"><button class="btn" id="c-sync">Sincronizar ahora</button><button class="btn danger" id="c-desconectar">Desconectar</button></div>
         <p class="note">Se actualiza al abrir la app y cada 15 minutos mientras está abierta. No es en directo: antes, el reloj tiene que sincronizar con la app de Suunto.</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>Mis dispositivos</h2><span class="chip" id="n-chip"></span></div>
+      <form class="form" id="n-form">
+        <p class="note">Apunta cada cosa una sola vez y tenla en el iPad y en el móvil. Tus datos se guardan en un repositorio <b>privado</b> de GitHub, tuyo. Conecta cada dispositivo una vez.</p>
+        <label>Repositorio<input type="text" id="n-repo" value="entreno-datos" autocomplete="off" autocapitalize="off" spellcheck="false" required></label>
+        <label>Token de GitHub<input type="password" id="n-token" autocomplete="off" placeholder="github_pat_…" required></label>
+        <button class="btn primary" type="submit">Conectar</button>
+        <details class="how"><summary>¿Cómo consigo el token?</summary>
+          <p>En GitHub: <b>Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token</b>. En <b>Repository access</b> elige <b>Only select repositories</b> y tu repositorio de datos. En los permisos, <b>Contents: Read and write</b>. El token se guarda solo en este dispositivo.</p></details>
+      </form>
+      <div class="stack" id="n-estado" hidden>
+        <p class="note" id="n-texto"></p>
+        <div class="row-btns"><button class="btn" id="n-sync">Sincronizar ahora</button><button class="btn danger" id="n-desconectar">Desconectar</button></div>
+        <p class="note">Se actualiza al abrir la app, al volver a ella y tras cada cambio. Los entrenos y el sueño del reloj llegan aparte: conecta también «Reloj Suunto» en cada dispositivo.</p>
       </div>
     </div>
 
@@ -164,7 +186,7 @@
     </div>
     <div class="card">
       <h2>Copia de seguridad</h2>
-      <p class="note">Tus datos solo están en este dispositivo. Guarda una copia por si cambias de móvil o borras el navegador.</p>
+      <p class="note" id="copia-nota"></p>
       <div class="row-btns">
         <button class="btn" id="b-exportar">Descargar copia</button>
         <label class="btn file"><input type="file" accept=".json,application/json" id="b-importar" hidden>Restaurar copia</label>
@@ -179,7 +201,7 @@
         <p>En strava.com: <b>Ajustes → Mi cuenta → Descargar o eliminar tu cuenta → Solicitar tu archivo</b>. Te llega un email con el enlace; descarga el zip y súbelo aquí.</p></details>
     </div>
     </div>
-    <p class="note center">Tus entrenos se guardan en este dispositivo. Para dibujar los mapas, OpenStreetMap recibe la zona del recorrido que ves en pantalla y, para el nombre del municipio, el punto de salida aproximado (a 1 km).</p>
+    <p class="note center">Tus datos se guardan en este dispositivo y, solo si lo conectas, en tu repositorio privado. Para dibujar los mapas, OpenStreetMap recibe la zona del recorrido que ves en pantalla y, para el nombre del municipio, el punto de salida aproximado (a 1 km).</p>
   </section>
 </main>
 
@@ -192,6 +214,7 @@
   <button data-tab="cuerpo/rendimiento"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 12h8M8 6v12M16 6v12M4.5 9v6M19.5 9v6"/></svg><span>Rendimiento</span></button>
   <button data-tab="actividades"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h7.5a3.5 3.5 0 0 0 0-7h-7a3.5 3.5 0 0 1 0-7H16"/></svg><span>Actividades</span></button>
   <button data-tab="retos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4h12l-3 4 3 4H6"/></svg><span>Retos</span></button>
+  <button data-tab="alimentacion"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3v6a2 2 0 0 0 4 0V3M7 11v10M15 21V3c-2.2 1.2-3 3.6-3 7 0 2 1.2 3.2 3 3.4"/></svg><span>Alimentación</span></button>
 </nav>
 
 <div class="modal" id="modal" hidden>
@@ -217,7 +240,12 @@
 <script src="js/cuerpo.js"></script>
 <script src="js/retos.js"></script>
 <script src="js/perfil.js"></script>
+<script src="js/nutricion.js"></script>
+<script src="js/alimentacion.js"></script>
+<script src="js/fusion.js"></script>
+<script src="js/nube.js"></script>
 <script src="js/app.js"></script>
+<script src="js/dispositivos.js"></script>
 <script src="js/sync.js"></script>
 </body>
 </html>

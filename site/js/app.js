@@ -30,10 +30,22 @@
       if (!this.db) { this.mem.clear(); return Promise.resolve(); }
       return new Promise((res) => { const t = this.db.transaction('kv', 'readwrite'); t.objectStore('kv').clear(); t.oncomplete = () => res(); });
     },
+    // claves guardadas (las fotos de Alimentación van como «foto:<id>») y borrado de una sola
+    claves() {
+      if (!this.db) return Promise.resolve([...this.mem.keys()]);
+      return new Promise((res) => { const q = this.db.transaction('kv').objectStore('kv').getAllKeys(); q.onsuccess = () => res(q.result); q.onerror = () => res([]); });
+    },
+    del(k) {
+      if (!this.db) { this.mem.delete(k); return Promise.resolve(); }
+      return new Promise((res, rej) => { const t = this.db.transaction('kv', 'readwrite'); t.objectStore('kv').delete(k); t.oncomplete = () => res(); t.onerror = () => rej(t.error); });
+    },
   };
-  const ST = {perfil: {nombre: ''}, acts: [], retos: [], ajustes: {}, salud: []};
+  // Para guardar algo nuevo basta con añadirlo aquí y usar guardar(): entra solo en la copia, el borrado y la sincronización
+  // entre dispositivos (salvo lo que excluye fusion.js). En las listas, cada registro con su «id».
+  const inicial = () => ({perfil: {nombre: ''}, acts: [], retos: [], ajustes: {}, salud: [], comidas: [], agua: [], nutricion: {}});
+  const ST = inicial();
   const CLAVES = Object.keys(ST);
-  const guardar = (...ks) => Promise.all(ks.map((k) => DB.set(k, ST[k])));
+  const guardar = async (...ks) => { await Promise.all(ks.map((k) => DB.set(k, ST[k]))); if (window.NUBE) window.NUBE.cambio(ks); };
   let R = null;
 
   // ------------------------------------------------------------ utilidades UI
@@ -58,7 +70,7 @@
 
   // ------------------------------------------------------------ navegación
   // destino: «pantalla» o «pantalla/detalle» (cuerpo/salud, actividad/<id>). «actividad» no tiene icono propio en el menú.
-  const PANTALLAS = ['inicio', 'cuerpo', 'actividades', 'retos', 'perfil', 'actividad'];
+  const PANTALLAS = ['inicio', 'cuerpo', 'actividades', 'retos', 'alimentacion', 'perfil', 'actividad'];
   let tab = 'inicio';
   function ir(destino) {
     const [t, id] = destino.split('/');
@@ -195,8 +207,9 @@
   }));
 
   // copia de seguridad
-  $('#b-exportar').addEventListener('click', () => {
-    const blob = new Blob([JSON.stringify({version: 1, exportado: new Date().toISOString(), ...ST})], {type: 'application/json'});
+  $('#b-exportar').addEventListener('click', async () => {
+    const fotos = await window.ALIMENTACION.copiaFotos();
+    const blob = new Blob([JSON.stringify({version: 1, exportado: new Date().toISOString(), ...ST, fotos})], {type: 'application/json'});
     const a = el('a'); a.href = URL.createObjectURL(blob); a.download = `entreno-copia-${iso(hoy())}.json`;
     document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   });
@@ -206,17 +219,20 @@
     try {
       const d = JSON.parse(await f.text());
       if (!d.perfil || !Array.isArray(d.acts)) throw new Error('no es una copia de Entreno');
-      if (!(await confirmar('Restaurar copia', `Se sustituirán tus datos actuales por la copia del ${d.exportado ? fechaTxt(new Date(d.exportado)) : 'archivo'}.`, 'Restaurar'))) return;
-      CLAVES.forEach((k) => { ST[k] = d[k] || (k === 'perfil' || k === 'ajustes' ? {} : []); });
+      if (!(await confirmar('Restaurar copia', `Se sustituirán tus datos actuales por la copia del ${d.exportado ? fechaTxt(new Date(d.exportado)) : 'archivo'}.${window.NUBE.conectado() ? ' El cambio llegará también a tus otros dispositivos.' : ''}`, 'Restaurar'))) return;
+      const vacio = inicial();
+      CLAVES.forEach((k) => { ST[k] = d[k] || vacio[k]; });
       if (!d.retos) ST.retos = V.retos.desdeObjetivos(d.perfil.objetivos);
-      await guardar(...CLAVES); recalcular(); toast('Copia restaurada');
+      await guardar(...CLAVES); await window.ALIMENTACION.restaurarFotos(d.fotos); recalcular(); toast('Copia restaurada');
     } catch (err) { toast('No he podido restaurar: ' + err.message); }
   });
   $('#b-borrar').addEventListener('click', async () => {
-    if (!(await confirmar('Borrar todo', 'Se borrarán tu perfil, tus retos y tus entrenos de este dispositivo. No se puede deshacer.', 'Borrar todo'))) return;
+    if (!(await confirmar('Borrar todo', 'Se borrarán tu perfil, tus retos y tus entrenos de este dispositivo. No se puede deshacer.' + (window.NUBE.conectado() ? ' Lo que tienes en GitHub y en tus otros dispositivos se conserva.' : ''), 'Borrar todo'))) return;
+    await window.NUBE.desconectar();  // lo primero: si no, el vacío llegaría a los demás dispositivos
     await window.SYNC.desconectar();
     await DB.clear();
-    ST.perfil = {nombre: ''}; ST.acts = []; ST.retos = []; ST.ajustes = {}; ST.salud = [];
+    Object.assign(ST, inicial());
+    window.ALIMENTACION.olvidar();
     recalcular(); toast('Datos borrados');
   });
 

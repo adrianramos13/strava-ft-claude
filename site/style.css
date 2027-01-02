@@ -270,3 +270,31 @@ button.act, button.record { cursor: pointer; } button.act:hover, button.record:h
 @media (prefers-reduced-motion: no-preference) { .toast { animation: sube .25s ease-out; } @keyframes sube { from { opacity: 0; transform: translate(-50%, 8px); } } }
 /* en las gráficas, el arrastre horizontal recorre los datos y el vertical sigue desplazando la página */
 .chart, .mcell svg { touch-action: pan-y; -webkit-user-select: none; user-select: none; }
+
+/* alimentación: registro, revisión de alimentos y progreso hacia los objetivos */
+#ali label { display: flex; flex-direction: column; gap: 4px; font-size: .82rem; color: var(--muted); min-width: 0; }
+#ali label.check { flex-direction: row; align-items: center; gap: 8px; color: var(--fg); }
+#ali input:not([type=checkbox]), #ali select { font-size: 1rem; padding: 9px 11px; border-radius: 10px; border: 1px solid var(--line); background: var(--campo); color: var(--fg); width: 100%; min-width: 0; }
+#ali input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--accent); }
+.registro-btns { display: flex; gap: 10px; flex-wrap: wrap; }
+.nav-dia { align-items: center; justify-content: space-between; }
+.foto-comida { display: block; width: 100%; max-height: 320px; object-fit: cover; border-radius: 14px; background: var(--grid); }
+.miniatura { width: 52px; height: 52px; border-radius: 10px; object-fit: cover; flex-shrink: 0; background: var(--grid); }
+.comida { display: flex; flex-direction: column; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.comida:last-child { border-bottom: 0; }
+.comida-cab { display: flex; gap: 12px; align-items: center; }
+.comida-txt { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.comida-txt small { color: var(--muted); font-size: .78rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.meta-fila { display: flex; flex-direction: column; gap: 5px; }
+.meta-fila > div:first-child { display: flex; justify-content: space-between; gap: 8px; font-size: .86rem; }
+.meta-barra { height: 9px; border-radius: 999px; background: var(--grid); overflow: hidden; }
+.meta-barra i { display: block; height: 100%; border-radius: 999px; background: var(--accent); transition: width .4s; }
+.meta-barra i.ok { background: var(--ok); } .meta-barra i.warn { background: var(--warn); }
+.alimento { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 14px; border: 1px solid var(--line); background: var(--panel); min-width: 0; }
+.alimento-linea { display: grid; grid-template-columns: minmax(0, 1fr) 84px auto; gap: 8px; align-items: center; }
+.valores { margin-top: 8px; }
+.buscador { display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.candidato { display: block; width: 100%; text-align: left; padding: 9px 11px; border-radius: 10px; border: 1px solid var(--line); background: var(--solid); color: var(--fg); cursor: pointer; font-size: .84rem; }
+.candidato:hover { border-color: var(--accent); }
+#ali .num { white-space: normal; overflow-wrap: anywhere; min-width: 0; }
+.comida-cab > .num { flex-shrink: 0; max-width: 45%; text-align: right; }

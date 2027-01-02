@@ -2,6 +2,8 @@
 // La clave vive solo como secreto de Cloudflare (GEMINI_API_KEY) y nunca llega al navegador.
 // Para que nadie gaste el cupo gratuito con otra cosa: solo orígenes permitidos, solo el asistente de Entreno con sus herramientas
 // y pocas peticiones por minuto e IP.
+import {atender} from './alimentacion.mjs';
+
 const API = 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions';
 const MODELO_POR_DEFECTO = 'gemini-3.8-flash';
 const ESPERA_MS = 30000;  // por modelo; Cloudflare corta a los 100 s, así caben dos intentos con margen
@@ -47,6 +49,10 @@ export default {
     if (texto.length > MAX_CUERPO) return error(413, 'La conversación es demasiado larga: empieza una nueva.');
     let body;
     try { body = JSON.parse(texto); } catch (e) { return error(400, 'JSON no válido.'); }
+    if (body && (body.tipo === 'analizar' || body.tipo === 'buscar')) {
+      const {status, json} = await atender(body, env);
+      return new Response(JSON.stringify(json), {status, headers: {...(cors || {}), 'content-type': 'application/json'}});
+    }
     const fallo = validar(body);
     if (fallo) return error(400, fallo);
 
